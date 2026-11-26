@@ -1,0 +1,36 @@
+{{define "content"}}
+{{- with .Data}}
+<form method="get" action="/incidents" class="card filters" role="search">
+  <label>Status
+    <select name="status">
+      <option value=""{{if eq .Query.Status ""}} selected{{end}}>open and acknowledged</option>
+      {{- range .Statuses}}
+      <option value="{{.}}"{{if eq $.Data.Query.Status .}} selected{{end}}>{{.}}</option>
+      {{- end}}
+    </select>
+  </label>
+  <label>At least
+    <select name="severity">
+      <option value="">any severity</option>
+      {{- range .Sevs}}
+      <option value="{{.}}"{{if eq $.Data.Query.MinSev .}} selected{{end}}>{{.}}</option>
+      {{- end}}
+    </select>
+  </label>
+  <label>Source <input name="source" value="{{.Query.Source}}" maxlength="64" pattern="[A-Za-z0-9._:\-]{1,64}"></label>
+  <label>Rule <input name="rule" value="{{.Query.Rule}}" maxlength="64" pattern="[A-Za-z0-9._:\-]{1,64}"></label>
+  <label>Contains <input name="q" value="{{.Query.Q}}" maxlength="128" placeholder="user, address or title"></label>
+  <label class="check"><input type="checkbox" name="snoozed" value="1"{{if .Query.Snoozed}} checked{{end}}> include snoozed</label>
+  <button type="submit">Filter</button>
+</form>
+{{- if .Rows}}
+{{template "incidentList" .Rows}}
+{{- else}}
+<p class="card">No incidents match. That is not proof nothing happened: check <a href="/sources">source coverage</a>.</p>
+{{- end}}
+<nav class="pager" aria-label="Pages">
+  {{- if .Newest}}<a href="{{.Newest}}">Newest</a>{{end}}
+  {{- if .Older}}<a href="{{.Older}}">Older</a>{{end}}
+</nav>
+{{- end}}
+{{end}}

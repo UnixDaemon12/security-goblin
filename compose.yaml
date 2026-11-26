@@ -1,0 +1,100 @@
+# Security Goblin example for Docker Compose.
+#
+# 1. Create the master key once, readable only by the container user:
+#      mkdir -p -m 0700 secrets
+#      (umask 077; head -c 32 /dev/urandom | base64 > secrets/aegis_master_key)
+#      sudo chown 65532:65532 secrets/aegis_master_key
+#      sudo chmod 0400 secrets/aegis_master_key
+#    Back it up apart from the data volume. Without it, sealed settings
+#    (webhook secret, pairing keys) cannot be opened.
+# 2. Choose how the browser signs in (sign-in needs HTTPS, and inside a
+#    container the browser never counts as "this machine"): either
+#    uncomment AEGIS_ALLOW_HTTP below, which is safe only while the UI port
+#    stays published to 127.0.0.1, or put a TLS reverse proxy in front and
+#    set AEGIS_TRUSTED_PROXIES. Without one of them setup answers with an
+#    HTTPS error.
+# 3. docker compose up -d --build
+# 4. Print the one-time setup code (it is never written to the log):
+#      docker compose exec security-goblin /aegis setup-code
+#    then open http://127.0.0.1:8743/setup (or your proxy's https:// URL).
+#
+# The image's HEALTHCHECK runs "aegis healthcheck" (GET /healthz on the
+# container's own loopback); "docker compose ps" shows healthy or unhealthy.
+# That is liveness only, on purpose: restarting because storage is full
+# frees nothing. Check detection with
+#      docker compose exec security-goblin /aegis healthcheck --detection
+# (exit 1 and one word when the engine is degraded, full or stopped).
+#
+# Syslog over UDP and TCP listen on 5514 inside the container out of the
+# box (the image sets AEGIS_SYSLOG_UDP and AEGIS_SYSLOG_TCP). Messages are
+# accepted only from addresses an enabled source in Settings > Sources
+# allows; everything else is refused and counted. Syslog over TLS on 6514
+# stays off until you set AEGIS_SYSLOG_TLS and a certificate.
+#
+# Ports are published to 127.0.0.1 only, so other devices cannot reach the
+# syslog ports yet. To receive logs from them, replace 127.0.0.1 with this
+# host's LAN address (for example 192.0.2.10) on the syslog lines only,
+# never 0.0.0.0 on a host that faces the internet. Keep the web UI line
+# (8743) on 127.0.0.1 while AEGIS_ALLOW_HTTP is set: otherwise passwords and
+# session cookies cross the LAN in clear text. For the web UI from other
+# machines, put a TLS reverse proxy in front, set AEGIS_TRUSTED_PROXIES and
+# remove AEGIS_ALLOW_HTTP.
+name: security-goblin
+
+services:
+  security-goblin:
+    build: .
+    image: security-goblin:local
+    restart: unless-stopped
+    # Shutdown takes up to 30 s (in-flight web requests get 10 s) plus at
+    # least 10 s reserved for flushing queued events to the database.
+    # Docker's default of 10 s would kill the server mid-flush. With plain
+    # docker run, pass --stop-timeout 40.
+    stop_grace_period: 40s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    # The server gives the Go runtime a soft memory limit of 80% of this
+    # (set GOMEMLIMIT, for example GOMEMLIMIT: 400MiB, to choose your own).
+    # The engine bounds its own buffers (64 MiB of queued records, 8 MiB per
+    # batch), so 512m leaves headroom for SQLite and the web UI.
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      AEGIS_MASTER_KEY_FILE: /run/secrets/aegis_master_key
+      # Sign-in needs HTTPS. Inside a container the browser never counts as
+      # "this machine", so either put a TLS reverse proxy in front and list
+      # its address here:
+      # AEGIS_TRUSTED_PROXIES: 192.0.2.5
+      # or, only while the UI port (8743) stays published to 127.0.0.1,
+      # allow plain HTTP sessions (remove it before you publish 8743 to
+      # any other address):
+      # AEGIS_ALLOW_HTTP: "1"
+      #
+      # Syslog listeners (on by default in the image). An empty value turns
+      # one off:
+      # AEGIS_SYSLOG_UDP: ""
+      # AEGIS_SYSLOG_TCP: ""
+      # Syslog over TLS needs a certificate mounted into the container:
+      # AEGIS_SYSLOG_TLS: ":6514"
+      # AEGIS_SYSLOG_TLS_CERT_FILE: /run/secrets/syslog_cert
+      # AEGIS_SYSLOG_TLS_KEY_FILE: /run/secrets/syslog_key
+    secrets:
+      - aegis_master_key
+    volumes:
+      - aegis-data:/data
+    ports:
+      - "127.0.0.1:8743:8743/tcp"   # web UI and HTTP ingest
+      - "127.0.0.1:5514:5514/udp"   # syslog UDP, on by default (plaintext; sender address is not authenticated)
+      - "127.0.0.1:5514:5514/tcp"   # syslog TCP, on by default (plaintext)
+      - "127.0.0.1:6514:6514/tcp"   # syslog over TLS, off until AEGIS_SYSLOG_TLS is set
+
+secrets:
+  aegis_master_key:
+    file: ./secrets/aegis_master_key
+
+volumes:
+  aegis-data:

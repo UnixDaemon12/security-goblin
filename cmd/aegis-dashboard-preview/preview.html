@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Security Goblin | Example dashboard</title>
+<style>
+:root { color-scheme: dark; font: 1rem/1.6 system-ui, sans-serif; background: #101725; color: #edf4ff; }
+body { margin: 0 auto; max-width: 65rem; padding: clamp(1rem, 3vw, 2.5rem); }
+header { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+h1, h2, h3, p { margin-block: 0 .6rem; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.12rem; }
+section, article, aside { min-width: 0; }
+section { margin-block: 1.6rem; }
+aside, article { padding: 1rem; border: 1px solid #50617b; border-radius: .7rem; background: #1b2639; }
+aside { margin-top: 1rem; border-color: #f3c475; }
+strong, .eyebrow { color: #f9d68e; }
+.eyebrow { font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+footer { border-top: 1px solid #50617b; margin-top: 2rem; padding-top: 1rem; color: #bed0e7; }
+</style>
+</head>
+<body>
+<header>
+<img src="data:image/svg+xml;base64,BUILTIN_GOBLIN_ICON_BASE64" width="64" height="64" alt="">
+<div><p class="eyebrow">Server Goblins</p><h1>Security Goblin</h1></div>
+</header>
+<main>
+<aside aria-labelledby="example">
+<h2 id="example">Example dashboard: synthetic data only</h2>
+<p>No sources are connected. This preview does not inspect a system, collect events, or report live security status.</p>
+</aside>
+<section aria-labelledby="overview">
+<h2 id="overview">Overview</h2>
+<div class="grid">
+<article><h3>Visibility</h3><p><strong>Coverage unknown.</strong> No live sources were examined.</p></article>
+<article><h3>Evidence</h3><p><strong>Incomplete.</strong> This example does not establish what happened outside the fixture.</p></article>
+<article><h3>Context</h3><p><strong>Topology stale; availability unknown.</strong> No live Map Goblin or Uptime Goblin link.</p></article>
+</div>
+</section>
+<section aria-labelledby="incident">
+<h2 id="incident">Example incident</h2>
+<article aria-labelledby="finding">
+<h3 id="finding">Repeated sign-in failures</h3>
+<p>Five synthetic failed sign-ins are grouped as one example finding. This does not prove that an account was compromised.</p>
+<p>Potentially affected example assets: <strong>asset-1</strong> and <strong>asset-2</strong>. Aliases do not guarantee anonymity.</p>
+</article>
+</section>
+</main>
+<footer>Offline preview only. Unknown coverage is not a clean bill of health.</footer>
+</body>
+</html>

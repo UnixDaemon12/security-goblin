@@ -1,0 +1,53 @@
+{{define "incidentList"}}
+<ul class="incidents">
+  {{- range .}}
+  <li class="incident">
+    <a href="/incidents/{{.ID}}">
+      <span class="sev sev-{{.Severity}}">{{.Severity}}</span>
+      <span class="title">{{vis .Title}}</span>
+      <span class="meta">#{{.ID}} · {{.Status}}{{if .Snoozed}} · snoozed{{end}} · {{.Findings}} findings · {{.Events}} events{{if .NewSinceAck}} · <span class="warn">{{.NewSinceAck}} new since acknowledged</span>{{end}}{{if .Pruned}} · <span class="warn" title="deleted by size retention, or released from protection by the evidence budgets">{{.Pruned}} evidence not kept</span>{{end}} · last {{.Age}}</span>
+      {{- if .Flood}}<span class="warn flood">{{.FloodLine}}</span>{{end}}
+      <span class="who">{{if .Subject}}{{vis .Subject}}{{end}}{{if .Remote}} from {{vis .Remote}}{{end}}{{if .Source}} on {{vis .Source}}{{end}}</span>
+    </a>
+  </li>
+  {{- end}}
+</ul>
+{{end}}
+
+{{define "eventTable"}}
+<div class="tablewrap">
+<table class="events">
+  <thead><tr><th scope="col">Received (UTC)</th><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Subject</th><th scope="col">Remote</th><th scope="col">Host / app</th><th scope="col">Details</th></tr></thead>
+  <tbody>
+  {{- range .}}
+  <tr>
+    <td>{{.Received}}</td>
+    <td>{{vis .Source}}</td>
+    <td>{{.Kind}}{{if .Outcome}} <span class="pill {{.Outcome}}">{{.Outcome}}</span>{{end}}{{if .Action}} <span class="pill {{.Action}}">{{.Action}}</span>{{end}}</td>
+    <td>{{vis .Subject}}</td>
+    <td>{{vis .Remote}}{{if .Ambiguous}} <span class="tag warn" title="The line was ambiguous: no address or target was recorded.">ambiguous</span>{{end}}</td>
+    <td>{{vis .Host}}{{if .App}} <span class="muted">{{vis .App}}</span>{{end}}</td>
+    <td>
+      <details>
+        <summary>#{{.Ref}}</summary>
+        <dl class="kv small">
+          <dt>Observed</dt><dd>{{.Observed}}</dd>
+          {{- if .Local}}<dt>Local</dt><dd>{{vis .Local}}</dd>{{end}}
+          {{- if .Protocol}}<dt>Protocol</dt><dd>{{vis .Protocol}}</dd>{{end}}
+          <dt>Parser</dt><dd>{{vis .Parser}}</dd>
+          {{- range .Attrs}}<dt title="{{vis .Key}}">{{vis .Label}}</dt><dd>{{vis .Value}}{{if .Note}} <span class="muted">{{.Note}}</span>{{end}}</dd>{{end}}
+        </dl>
+        {{- if .HasRaw}}
+        <p class="muted small">Raw line as received (hidden characters shown as escapes):</p>
+        <pre class="raw">{{.Raw}}</pre>
+        {{- end}}
+      </details>
+    </td>
+  </tr>
+  {{- else}}
+  <tr><td colspan="7">No events.</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+</div>
+{{end}}

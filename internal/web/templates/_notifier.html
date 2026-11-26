@@ -1,0 +1,62 @@
+{{define "notifierCard"}}
+{{- $csrf := .CSRF}}
+{{- with .}}
+<section class="card" aria-labelledby="h-notify">
+  <h2 id="h-notify">Notifications</h2>
+  {{- if .StatusKnown}}
+  <p><span class="pill {{if .Healthy}}success{{else}}failure{{end}}">{{if .State}}{{.State}}{{else}}unknown{{end}}</span>{{if .LastError}} <span class="muted small">{{.LastError}}</span>{{end}}</p>
+  <dl class="kv">
+    <dt>Last success</dt><dd>{{.LastSuccess}}</dd>
+    <dt>Last failure</dt><dd>{{.LastFailure}}</dd>
+    <dt>Sent / failed / gave up</dt><dd>{{.Sent}} / {{.Failed}} / {{.GaveUp}}</dd>
+    <dt>Snoozed / folded into summaries</dt><dd>{{.Suppressed}} / {{.Collapsed}}</dd>
+    <dt>Waiting</dt><dd>{{.Pending}}</dd>
+    {{- if .NextAttempt}}<dt>Next attempt</dt><dd>{{.NextAttempt}}</dd>{{end}}
+    <dt>Engine health last announced</dt><dd><span class="pill {{if .HealthOK}}success{{else}}failure{{end}}">{{.HealthState}}</span></dd>
+    <dt>Health events sent</dt><dd>{{.HealthSent}}</dd>
+  </dl>
+  <p class="help">Counts are since Security Goblin started.</p>
+  {{- if .CanReset}}
+  <form method="post" action="/settings/notifier/reset" class="stack">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <p class="warn">Delivery is stopped: the saved notification position cannot be read. Resetting it starts after everything stored now, so changes recorded before the reset are not announced; check the incident list for them.</p>
+    <label for="nt-reset-cur">Your current password</label>
+    <input id="nt-reset-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <div class="buttons"><button type="submit" class="danger">Reset notification position</button></div>
+  </form>
+  {{- end}}
+  {{- else}}
+  <p class="muted">The notifier's state is not available in this build.</p>
+  {{- end}}
+  {{- if not .Known}}
+  <p class="warn">The notification settings could not be read right now.</p>
+  {{- else}}
+  <p>Target: {{if .TargetSet}}<code>{{.Target}}</code>{{else}}<span class="muted">not set (set the URL in the Webhook card)</span>{{end}}</p>
+  {{- if .URLRefused}}<p class="warn small">The notifier refuses this URL with these settings: it must be https, or plain http to a private or loopback address with plain HTTP allowed below.</p>{{end}}
+  <form method="post" action="/settings/notifier">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <fieldset>
+      <legend>Format</legend>
+      <label class="check"><input type="radio" name="format" value="json"{{if eq .Format "json"}} checked{{end}}> Signed JSON</label>
+      <label class="check"><input type="radio" name="format" value="ntfy"{{if eq .Format "ntfy"}} checked{{end}}> ntfy-style text (still signed)</label>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="include_details" value="1"{{if .Details}} checked{{end}}> Include the subject and remote address</label>
+    <p class="help warn">With this on, each notification carries a user name and an IP address to the webhook's service. Leave it off unless that service is yours.</p>
+    <label class="check"><input type="checkbox" name="allow_http" value="1"{{if .AllowHTTP}} checked{{end}}> Allow plain HTTP to private and loopback addresses</label>
+    <p class="help">Plain HTTP sends notifications unencrypted. Public addresses always need https.</p>
+    <label for="nt-cur">Your current password</label>
+    <input id="nt-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Save notification settings</button>
+  </form>
+  {{- end}}
+</section>
+{{- end}}
+{{end}}
+
+{{define "pairingLink"}}
+<section class="card">
+  <h2>Suite pairing</h2>
+  <p class="help">Pair Security Goblin with Map Goblin, Uptime Goblin or Queue Goblin, and see or remove existing pairings.</p>
+  <p><a class="button" href="/settings/pairing">Open suite pairing</a></p>
+</section>
+{{end}}

@@ -1,0 +1,9 @@
+/aegis
+/coverage.out
+*.prof
+# Created next to compose.yaml by the quick start and the backup and
+# restore procedures; they hold the master key and unencrypted copies of
+# the database.
+/secrets/
+/backups/
+/sg-restore/

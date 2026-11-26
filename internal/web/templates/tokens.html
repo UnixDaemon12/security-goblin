@@ -1,0 +1,59 @@
+{{define "content"}}
+{{- $csrf := .CSRF}}
+{{- with .Data}}
+{{- if .Plaintext}}
+<section class="card reveal" aria-labelledby="new-token">
+  <h2 id="new-token">Token “{{.NewName}}” created</h2>
+  <p>Copy it now. It is shown only this once and cannot be shown again.</p>
+  <p><code class="token">{{.Plaintext}}</code></p>
+  <p class="help">Send it as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+</section>
+{{- end}}
+<div class="tablewrap">
+<table>
+  <caption>API tokens</caption>
+  <thead><tr><th scope="col">Name</th><th scope="col">Scopes</th><th scope="col">Created</th><th scope="col">Last used</th><th scope="col">Expires</th><th scope="col">State</th><th scope="col">Action</th></tr></thead>
+  <tbody>
+  {{- range .Tokens}}
+  <tr>
+    <th scope="row">{{.Name}}</th>
+    <td>{{join .Scopes ", "}}</td>
+    <td>{{.Created}}</td>
+    <td>{{.LastUsed}}</td>
+    <td>{{.Expires}}</td>
+    <td>{{if .Revoked}}<span class="tag warn">revoked</span>{{else if .Expired}}<span class="tag warn">expired</span>{{else}}active{{end}}</td>
+    <td>{{if not .Revoked}}
+      <form method="post" action="/tokens/revoke" class="inline">
+        <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="id" value="{{.ID}}">
+        <label>Your password <input name="current_password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="danger">Revoke</button>
+      </form>{{end}}
+    </td>
+  </tr>
+  {{- else}}
+  <tr><td colspan="7">No API tokens yet.</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+</div>
+<section class="card narrow">
+  <h2>Create a token</h2>
+  <form method="post" action="/tokens/create">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="tok-name">Name</label>
+    <input id="tok-name" name="name" required maxlength="64" autocomplete="off">
+    <fieldset>
+      <legend>Scopes</legend>
+      {{- range .AllScopes}}
+      <label class="check"><input type="checkbox" name="scope" value="{{.}}"> {{.}}</label>
+      {{- end}}
+    </fieldset>
+    <label for="tok-exp">Expires</label>
+    <select id="tok-exp" name="expires_days"><option value="30">in 30 days</option><option value="7">in 7 days</option><option value="90">in 90 days</option><option value="365">in a year</option><option value="0">never</option></select>
+    <label for="tok-current">Your current password</label>
+    <input id="tok-current" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Create token</button>
+  </form>
+</section>
+{{- end}}
+{{end}}

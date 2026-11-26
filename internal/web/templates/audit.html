@@ -1,0 +1,24 @@
+{{define "content"}}
+{{- with .Data}}
+<form method="get" action="/audit" class="inline filter">
+  <label>Action <input name="action" value="{{.Action}}" maxlength="64" pattern="[a-z0-9._\-]{1,64}" placeholder="e.g. login.fail"></label>
+  <button type="submit">Filter</button>
+</form>
+<div class="tablewrap">
+<table>
+  <caption>Audit log, newest first</caption>
+  <thead><tr><th scope="col">#</th><th scope="col">When (UTC)</th><th scope="col">Actor</th><th scope="col">Address</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Detail</th></tr></thead>
+  <tbody>
+  {{- range .Entries}}
+  <tr><td>{{.ID}}</td><td>{{.At.UTC.Format "2006-01-02 15:04:05"}}</td><td>{{.Actor}}</td><td>{{.Addr}}</td><td>{{.Action}}</td><td>{{.Target}}</td><td>{{.Detail}}</td></tr>
+  {{- else}}
+  <tr><td colspan="7">No entries.</td></tr>
+  {{- end}}
+  </tbody>
+</table>
+</div>
+{{- if .Older}}
+<p><a href="/audit?before={{.Older}}{{if .Action}}&amp;action={{.Action}}{{end}}">Older entries</a></p>
+{{- end}}
+{{- end}}
+{{end}}

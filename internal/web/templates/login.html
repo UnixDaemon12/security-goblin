@@ -1,0 +1,10 @@
+{{define "content"}}
+<form method="post" action="/login" class="card narrow">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label for="name">User name</label>
+  <input id="name" name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+  <button type="submit">Sign in</button>
+</form>
+{{end}}

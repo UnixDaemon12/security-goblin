@@ -1,0 +1,15 @@
+# Allowlist: only what the image build needs. Tests, fixtures, tools, docs
+# and VCS data never enter the build context.
+**
+!go.mod
+!go.sum
+!LICENSE
+!cmd/**
+!internal/**
+**/*_test.go
+**/testdata
+# Never in the build context, whatever is allowed above: the master key,
+# backups and restore copies the docs create next to compose.yaml.
+secrets
+backups
+sg-restore

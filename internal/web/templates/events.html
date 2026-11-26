@@ -1,0 +1,26 @@
+{{define "content"}}
+{{- with .Data}}
+<form method="get" action="/events" class="card filters" role="search">
+  <label>Source <input name="source" value="{{.Query.Source}}" maxlength="64" pattern="[A-Za-z0-9._:\-]{1,64}"></label>
+  <label>Kind
+    <select name="kind">
+      <option value="">any kind</option>
+      {{- range .Kinds}}<option value="{{.}}"{{if eq $.Data.Query.Kind .}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+  <label>Subject <input name="subject" value="{{.Query.Subject}}" maxlength="128"></label>
+  <label>Remote address or CIDR <input name="remote" value="{{.Query.Remote}}" maxlength="64" placeholder="192.0.2.0/24"></label>
+  <label>From (UTC) <input name="since" type="datetime-local" value="{{.Query.Since}}"></label>
+  <label>Until (UTC) <input name="until" type="datetime-local" value="{{.Query.Until}}"></label>
+  <label>Per page <input name="limit" type="number" min="1" max="{{.Max}}" value="{{.Query.Limit}}"></label>
+  <button type="submit">Search</button>
+</form>
+<p class="help">Normalized events, newest first. Raw lines are never shown here.</p>
+{{- if .Partial}}<p class="warn" role="status">Search stopped early: narrow the time range or filters. Older matches may exist; "Continue" searches on from where it stopped.</p>{{end}}
+{{template "eventTable" .Rows}}
+<nav class="pager" aria-label="Pages">
+  {{- if .Newest}}<a href="{{.Newest}}">Newest</a>{{end}}
+  {{- if .Older}}<a href="{{.Older}}">{{if .Partial}}Continue{{else}}Older{{end}}</a>{{end}}
+</nav>
+{{- end}}
+{{end}}

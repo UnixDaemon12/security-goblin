@@ -1,0 +1,175 @@
+{{define "content"}}
+{{- $csrf := .CSRF}}
+{{- with .Data}}
+<div class="grid">
+<form method="post" action="/settings/storage" class="card">
+  <h2>Storage</h2>
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <p class="muted">{{with .Sizes}}{{if .Quota}}Space in use: {{.Used}} (what the cap bounds). On disk: database file {{.File}}, write-ahead log {{.WAL}}.{{else}}On disk now: {{.Disk}} (database file and write-ahead log).{{end}}{{end}}</p>
+  <label for="st-ev">Keep events (days)</label>
+  <input id="st-ev" name="event_days" type="number" min="1" max="3650" value="{{.EventDays}}" required>
+  <p class="help">Events that open or unresolved incidents point to are kept until those are resolved.</p>
+  <label for="st-res">Keep resolved incidents (days)</label>
+  <input id="st-res" name="resolved_days" type="number" min="1" max="3650" value="{{.ResolvedDays}}" required>
+  <label for="st-max">Size cap (GiB, 0 = none)</label>
+  <input id="st-max" name="max_gib" inputmode="decimal" value="{{.MaxGiB}}" required maxlength="12" pattern="[0-9]+(\.[0-9]{1,2})?">
+  <p class="help">Near the cap, the size policy below decides: prune old events or refuse new ones. Incident evidence is never deleted for size, and refused events are counted, never dropped silently.</p>
+  <label class="check"><input type="checkbox" name="raw" value="1"{{if .RawRetain}} checked{{end}}> Keep raw log lines for new events</label>
+  <p class="help">Raw lines can hold passwords typed into user names and other personal data. Only admins see them, escaped, on an incident's evidence. They are never exported.</p>
+  <p class="small" id="raw-now">Now: raw lines {{if .RawEffective}}<strong>are kept</strong>{{else}}are not kept{{end}} for new events{{if not .RawKnown}} (the saved choice; this build cannot read the running server's){{end}}. A change applies from the next batch of events; events already stored keep what they have.</p>
+  {{- if .RawPending}}
+  <p class="warn small" role="status">The saved choice is not in force: the server {{if .RawEffective}}still keeps{{else}}does not keep{{end}} raw lines. Save the form again, or check the server log.</p>
+  {{- end}}
+  {{- if .RawEnv}}
+  <p class="small"><code>AEGIS_RAW_RETENTION={{.RawEnv}}</code> is set: at each start the server replaces this choice with it (audited). Unset it to keep the choice made here.</p>
+  {{- end}}
+  <label for="st-cur">Your current password</label>
+  <input id="st-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+  <button type="submit">Save storage settings</button>
+</form>
+
+<section class="card">
+  <h2>Size policy</h2>
+  {{- with .Size}}
+  {{- if not .Available}}
+  <p class="muted">Not available with this database.</p>
+  {{- else if not .Known}}
+  <p class="state unknown">Unknown: the database did not answer.</p>
+  {{- else}}
+  <p class="help">What happens as the database nears the size cap above. With no cap, neither applies.</p>
+  <form method="post" action="/settings/size">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <fieldset>
+      <legend>When the database nears the cap</legend>
+      <label class="check"><input type="radio" name="mode" value="prune"{{if .Prune}} checked{{end}} required> Prune (default)</label>
+      <p class="help">From the high mark, the oldest events no incident needs are deleted until the database is back at the low mark; incident evidence and the last few minutes are never deleted.</p>
+      <label class="check"><input type="radio" name="mode" value="refuse"{{if not .Prune}} checked{{end}}> Refuse</label>
+      <p class="help">Nothing is deleted for size; at the cap new events are refused and lost until an admin frees space or raises the cap.</p>
+    </fieldset>
+    <label for="sz-hi">High mark (% of the cap, default {{.DefHigh}})</label>
+    <input id="sz-hi" name="high_pct" type="number" min="{{.Min}}" max="{{.Max}}" value="{{.High}}" required>
+    <label for="sz-lo">Low mark (% of the cap, below the high mark, default {{.DefLow}})</label>
+    <input id="sz-lo" name="low_pct" type="number" min="{{.Min}}" max="{{.Max}}" value="{{.Low}}" required>
+    <label for="sz-cur">Your current password</label>
+    <input id="sz-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Save size policy</button>
+  </form>
+  {{- end}}
+  {{- if .FloorAvailable}}
+  <h3>Recent events kept</h3>
+  {{- if not .FloorKnown}}
+  <p class="state unknown">Unknown: the database did not answer.</p>
+  {{- else}}
+  <p class="help">Pruning never deletes the last {{.FloorMinutes}} minutes of events while they fit this share of the cap. When the ingest rate makes them need more, the kept window is shortened (never below one minute) and the dashboard warns.</p>
+  <form method="post" action="/settings/size">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <input type="hidden" name="mode" value="floor_share">
+    <label for="fl-pct">Share of the cap for recent events (%, {{.FloorMin}} to {{.FloorMax}}, default {{.FloorDef}})</label>
+    <input id="fl-pct" name="floor_share_pct" type="number" min="{{.FloorMin}}" max="{{.FloorMax}}" value="{{.FloorPct}}" required>
+    <label for="fl-cur">Your current password</label>
+    <input id="fl-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Save recent-event share</button>
+  </form>
+  {{- end}}
+  {{- end}}
+  {{- end}}
+</section>
+
+<section class="card">
+  <h2>Incident evidence</h2>
+  {{- with .Evidence}}
+  {{- if not .Available}}
+  <p class="muted">Not available with this database.</p>
+  {{- else if not .Known}}
+  <p class="state unknown">Unknown: the database did not answer.</p>
+  {{- else}}
+  <p class="help">Each incident protects its first and newest evidence events from size retention; events in between are released and can be deleted like any other. Repeats of a finding within the cooldown are counted on the incident but not stored as their own finding rows.</p>
+  <form method="post" action="/settings/evidence">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="ev-first">First evidence events kept per incident ({{.KeepMin}} to {{.KeepMax}}, default {{.DefFirst}})</label>
+    <input id="ev-first" name="keep_first" type="number" min="{{.KeepMin}}" max="{{.KeepMax}}" value="{{.KeepFirst}}" required>
+    <label for="ev-last">Newest evidence events kept per incident ({{.KeepMin}} to {{.KeepMax}}, default {{.DefLast}})</label>
+    <input id="ev-last" name="keep_last" type="number" min="{{.KeepMin}}" max="{{.KeepMax}}" value="{{.KeepLast}}" required>
+    <label for="ev-cool">Finding cooldown (seconds, {{.CooldownMin}} to {{.CooldownMax}}, default {{.DefCooldownS}})</label>
+    <input id="ev-cool" name="cooldown_s" type="number" min="{{.CooldownMin}}" max="{{.CooldownMax}}" value="{{.CooldownS}}" required>
+    <label for="ev-rows">Finding rows per incident ({{.RowsMin}} to {{.RowsMax}}, default {{.DefRows}})</label>
+    <input id="ev-rows" name="max_rows" type="number" min="{{.RowsMin}}" max="{{.RowsMax}}" value="{{.MaxRows}}" required>
+    <p class="help">Beyond this many rows only severity raises and findings without evidence add rows; the incident's counts keep rising either way.</p>
+    {{- if .ShareAvailable}}
+    <label for="ev-share">Evidence share of the maximum database size (percent, {{.ShareMin}} to {{.ShareMax}}, default {{.DefShare}})</label>
+    <input id="ev-share" name="share_pct" type="number" min="{{.ShareMin}}" max="{{.ShareMax}}" value="{{.SharePct}}" required>
+    <p class="help">When the evidence of all incidents together takes more than this share of the cap, size retention trims the middle evidence of the largest incidents first. Every incident keeps at least its first 16 and newest 16 evidence events.</p>
+    {{- end}}
+    <label for="ev-cur">Your current password</label>
+    <input id="ev-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Save evidence policy</button>
+  </form>
+  {{- end}}
+  {{- end}}
+</section>
+
+<section class="card">
+  <h2>Webhook</h2>
+  <p>Target: {{if .WebhookSet}}<code>{{.WebhookURL}}</code>{{else}}<span class="muted">not set</span>{{end}}</p>
+  {{- if .WebhookPlain}}<p class="warn small">This webhook uses plain HTTP: notifications travel unencrypted.</p>{{end}}
+  <p>Signing secret: {{if not .VaultReady}}<span class="warn">vault not available</span>{{else if .SecretSet}}set{{else}}<span class="muted">not set</span>{{end}}</p>
+  <form method="post" action="/settings/webhook">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="wh-url">New URL <span class="muted">(empty keeps the current one)</span></label>
+    <input id="wh-url" name="url" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://hooks.example.com/…">
+    <p class="help">The saved URL is never shown again in full, because chat webhooks keep their token in it.</p>
+    <label class="check"><input type="checkbox" name="clear_url" value="1"> Remove the webhook URL</label>
+    <label for="wh-secret">New signing secret <span class="muted">(empty keeps the current one)</span></label>
+    <input id="wh-secret" name="secret" type="password" minlength="{{.SecretMin}}" maxlength="1024" autocomplete="new-password">
+    <label class="check"><input type="checkbox" name="clear_secret" value="1"> Remove the signing secret</label>
+    <label for="wh-cur">Your current password</label>
+    <input id="wh-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Save webhook</button>
+  </form>
+  <form method="post" action="/settings/webhook/test">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <button type="submit" class="quiet"{{if not .CanTest}} disabled{{end}}>Send a test notification</button>
+  </form>
+</section>
+
+{{template "notifierCard" .Notifier}}
+
+{{template "pairingLink"}}
+
+<section class="card">
+  <h2>Backup</h2>
+  <p class="help">Writes a consistent copy of the database, and of the sealed settings (vault.json) when there are any, in the background and checks both. The master key is never copied: keep it backed up separately. The newest {{.Backup.Keep}} backups made here are kept; older ones are removed, and only after the new one passed its checks.</p>
+  {{- with .Backup}}
+  {{- if .Running}}<p class="warn">A backup is running (started {{.Started}}).</p>{{end}}
+  {{- if .HaveLast}}
+  {{- if .LastOK}}<p>Last backup {{.LastAt}}: written to <code>{{.LastPath}}</code>{{if .LastVault}} with its sealed settings copy{{else}} (no sealed settings to copy){{end}}{{if .Pruned}}; {{.Pruned}} older removed{{end}}.</p>
+  {{- if .PruneWhy}}<p class="warn">The backup is fine, but removing older backups failed: {{.PruneWhy}}. More than {{.Keep}} backups may be kept. See the server log.</p>{{end}}
+  {{- else}}<p class="warn">Last backup {{.LastAt}} failed: {{.LastWhy}}. See the server log.</p>{{end}}
+  {{- end}}
+  {{- if .CLIKnown}}
+  {{- if .CLIOK}}<p>Last <code>aegis backup</code> command {{.CLIAt}}: written and checked.</p>
+  {{- else}}<p class="warn">Last <code>aegis backup</code> command {{.CLIAt}} failed: {{.CLIWhy}}. See its output.</p>{{end}}
+  {{- end}}
+  {{- end}}
+  <form method="post" action="/settings/backup">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="bk-cur">Your current password</label>
+    <input id="bk-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit" class="quiet"{{if or (not .CanBackup) .Backup.Running}} disabled{{end}}>Back up now</button>
+  </form>
+  {{- if not .CanBackup}}<p class="help">Not available in this build; use the <code>aegis backup</code> command.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>About</h2>
+  <dl class="kv">
+    <dt>Version</dt><dd>{{if .Version}}{{.Version}}{{else}}unknown{{end}}</dd>
+    <dt>Database lineage</dt><dd><code>{{.Lineage}}</code></dd>
+    <dt>Boot epoch</dt><dd>{{.Epoch}}</dd>
+    <dt>SQLite</dt><dd>{{if .SQLiteVersion}}{{.SQLiteVersion}}{{else}}unknown{{end}}</dd>
+  </dl>
+  <p class="help">A restored database gets a new lineage. Licence: AGPL-3.0-or-later.</p>
+</section>
+</div>
+{{- end}}
+{{end}}

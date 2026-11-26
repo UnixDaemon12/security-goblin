@@ -1,0 +1,153 @@
+{{define "content"}}
+{{- with .Data}}
+{{- if .ProxyWarning}}
+<div class="alert error" role="status">
+  <p><strong>Possible unlisted reverse proxy.</strong> Requests from this machine carry a browser address that is not this machine. If a reverse proxy runs here, list it in AEGIS_TRUSTED_PROXIES and have it send X-Forwarded-For; until then every client shares one sign-in throttle and the local plain-HTTP exception applies to all of them.</p>
+</div>
+{{- end}}
+{{- if and .Engine.Known .Engine.Banner}}
+<div class="alert error" role="alert">
+  <p><strong>Detection engine: {{.Engine.State}}{{if .Engine.Reason}} ({{.Engine.Reason}}){{end}}.</strong> {{.Engine.Banner}}</p>
+</div>
+{{- end}}
+{{- if .SuiteFrozen}}
+<div class="alert error" role="alert">
+  <p><strong>Suite pairing is frozen.</strong> A change to the pairing records could not be confirmed on disk, so every suite request from paired tools is refused until they read back. Check the disk and the server log.</p>
+</div>
+{{- end}}
+{{- if .BackupPruneWhy}}
+<div class="alert notice" role="status">
+  <p>The last backup is fine, but removing older backups failed: {{.BackupPruneWhy}}. More backups than the keep setting may be on disk.</p>
+</div>
+{{- end}}
+<div class="grid">
+<section class="card" aria-labelledby="h-open">
+  <h2 id="h-open">Open incidents</h2>
+  {{- if .CountsKnown}}
+  <p class="big">{{.OpenTotal}}</p>
+  <ul class="sevs">
+    {{- range .Counts}}
+    <li><a href="/incidents?severity={{.Name}}" class="sev sev-{{.Name}}"><span>{{.Name}}</span> <strong>{{.Count}}</strong></a></li>
+    {{- end}}
+  </ul>
+  <p class="help">Open and acknowledged, by severity. Each count includes snoozed incidents.</p>
+  {{- else}}
+  <p class="state unknown">Unknown: the database did not answer.</p>
+  {{- end}}
+</section>
+<section class="card" aria-labelledby="h-cov">
+  <h2 id="h-cov">Coverage</h2>
+  {{- if not .CovKnown}}
+  <p class="state unknown">Unknown: the database did not answer.</p>
+  {{- else if eq .Coverage.Total 0}}
+  <p class="state unknown">No sources are configured, so nothing is being watched.</p>
+  {{- if $.IsAdmin}}<p><a href="/sources/new">Add a source</a></p>{{end}}
+  {{- else}}
+  <ul class="tally">
+    <li class="fresh"><strong>{{.Coverage.Fresh}}</strong> fresh</li>
+    <li class="stale"><strong>{{.Coverage.Stale}}</strong> stale</li>
+    <li class="silent"><strong>{{.Coverage.Silent}}</strong> silent</li>
+    <li class="never"><strong>{{.Coverage.Never}}</strong> never seen</li>
+    <li class="unknown"><strong>{{.Coverage.Unknown}}</strong> unknown</li>
+    {{- if .Coverage.Disabled}}<li class="disabled"><strong>{{.Coverage.Disabled}}</strong> disabled</li>{{end}}
+  </ul>
+  {{- if .Attention}}
+  <p>Needs a look:</p>
+  <ul class="plain">
+    {{- range .Attention}}
+    <li><a href="/sources#src-{{.ID}}">{{vis .Name}}</a> <span class="pill {{.State}}">{{.State}}</span> <span class="muted">last {{.Age}}</span></li>
+    {{- end}}
+  </ul>
+  {{- end}}
+  <p class="help">Unknown means no expected interval is set, so lateness cannot be judged. A quiet source is not proof that nothing happened.</p>
+  {{- end}}
+</section>
+<section class="card" aria-labelledby="h-eng">
+  <h2 id="h-eng">Engine</h2>
+  {{- with .Engine}}
+  {{- if .Known}}
+  <p><span class="pill {{if .Healthy}}fresh{{else}}stale{{end}}">{{.State}}</span>{{if .Reason}} <span class="muted">{{.Reason}}</span>{{end}}</p>
+  <dl class="kv">
+    <dt>Queue</dt><dd>{{.Queue}}</dd>
+    <dt>Committed</dt><dd>{{.Rate}}</dd>
+    <dt>Last batch</dt><dd>{{.LastBatch}}{{if .Latency}} ({{.Latency}}){{end}}</dd>
+    {{- if .EndToEnd}}<dt>Receipt to commit</dt><dd>{{.EndToEnd}}</dd>{{end}}
+    {{- if .Lost}}<dt>Lost at shutdown</dt><dd class="warn">{{.Lost}}</dd>{{end}}
+    {{- if .Errors}}<dt>Commit errors</dt><dd class="warn">{{.Errors}}</dd>{{end}}
+    {{- if .LastError}}<dt>Last commit error</dt><dd class="warn">{{.LastError}}</dd>{{end}}
+    {{- if .Backpressure}}<dt>Intake backpressure</dt><dd class="warn">yes</dd>{{end}}
+    {{- if .RuleFailure}}<dt>Rule failure</dt><dd class="warn">yes: rule panics or invalid findings are rising</dd>{{end}}
+    {{- range .Problems}}<dt>{{.Label}}</dt><dd class="warn">{{.N}}</dd>{{end}}
+    {{- if .Coalesced}}<dt>Repeat findings counted on open incidents</dt><dd>{{.Coalesced}}</dd>{{end}}
+    {{- if .Held}}<dt>Batches held while storage is full</dt><dd class="warn">{{.Held}}</dd>{{end}}
+    {{- if .Warmup}}<dt>Warm-up</dt><dd{{if .WarmupPartial}} class="warn"{{end}}>{{.Warmup}}{{if .WarmupPartial}} (partial: some stored events were not replayed){{end}}</dd>{{end}}
+  </dl>
+  {{- if .Rules}}
+  <h3>Rules</h3>
+  <div class="tablewrap">
+  <table>
+    <caption>Rule capacity since start</caption>
+    <thead><tr><th scope="col">Rule</th><th scope="col">Tracked</th><th scope="col">Refused</th><th scope="col">Evicted</th><th scope="col">Evicted inside the window</th></tr></thead>
+    <tbody>
+    {{- range .Rules}}
+    <tr><td>{{.ID}} <span class="muted">rev {{.Revision}}</span></td><td>{{.Entries}} of {{.Capacity}}</td><td{{if .Dropped}} class="warn"{{end}}>{{.Dropped}}</td><td>{{.Evicted}}</td><td{{if .EvictedActive}} class="warn"{{end}}>{{.EvictedActive}}</td></tr>
+    {{- end}}
+    </tbody>
+  </table>
+  </div>
+  <p class="help">Refused and evicted-inside-the-window keys are state a rule could still have needed: slow or spread-out activity may be missed.</p>
+  {{- end}}
+  {{- with .Maint}}{{if .Known}}
+  <h3>Storage maintenance</h3>
+  <dl class="kv">
+    <dt>Integrity check</dt><dd{{if .IntegrityBad}} class="warn"{{end}}>{{.Integrity}}{{if .IntegrityText}}: {{.IntegrityText}}{{end}}{{if .Background}} (in the background){{end}}</dd>
+    <dt>Size policy</dt><dd{{if .PolicyInvalid}} class="warn"{{end}}>{{.Policy}}{{if .PolicyInvalid}} (the saved policy was not valid; the default is in force){{end}}</dd>
+    {{- if .Runs}}<dt>Size retention runs</dt><dd>{{.Runs}}</dd>{{end}}
+    {{- if .Deleted}}<dt>Events deleted for size</dt><dd>{{.Deleted}}</dd>{{end}}
+    {{- if .LastOutcome}}<dt>Last size run</dt><dd{{if or .ProtectedOnly .RecentOnly}} class="warn"{{end}}>{{.LastOutcome}}</dd>{{end}}
+    {{- if .LastRun}}<dt>Events deleted by the last size run</dt><dd>{{.LastDeleted}}</dd>{{end}}
+    {{- if .LastEarly}}<dt>Last size run started early</dt><dd>yes: the measured growth would have reached the high mark before the next run</dd>{{end}}
+    {{- if .Quota}}<dt>Quota use (pages in use; what the cap bounds)</dt><dd>{{.Quota}}</dd>
+    <dt>Database file</dt><dd>{{.FileSize}}</dd>
+    <dt>Write-ahead log</dt><dd>{{.WALSize}}</dd>{{end}}
+    {{- if .FloorKnown}}<dt>Recent events kept</dt><dd{{if .FloorWarn}} class="warn"{{end}}>{{.Floor}}{{if .FloorSharePct}} (up to {{.FloorSharePct}}% of the cap){{end}}</dd>
+    <dt>Events in the last {{.FloorSpan}}</dt><dd>{{.FloorEvents}}, about {{.FloorBytes}}{{if .BytesPerEvent}} ({{.BytesPerEvent}} per event){{end}}</dd>{{end}}
+    {{- if or .LastRun .ProtectedOld .ProtectedRecent}}<dt>Incident evidence kept at the last size run</dt><dd>{{.ProtectedOld}} older events, {{.ProtectedRecent}} recent events</dd>{{end}}
+    {{- if .EvidenceKnown}}<dt>Evidence of all incidents</dt><dd{{if .EvidenceBound}} class="warn"{{end}}>about {{.EvidenceLinks}} events; the evidence share ({{.EvidenceSharePct}}% of the cap) allows about {{.EvidenceBudget}}{{if .EvidenceBound}}. Over the share: size retention trims the middle evidence of the largest incidents, never below the first 16 and newest 16 events of each{{end}}</dd>{{end}}
+    {{- if or .EvidenceKnown .EvidenceReleased}}<dt>Evidence released from protection since start</dt><dd>{{.EvidenceReleased}} events: {{.BudgetReleased}} by the per-incident budget, {{.ShareReleased}} by the evidence share. Released events stay searchable until retention deletes them</dd>{{end}}
+    {{- if .RecentOnly}}<dt>Recent events only</dt><dd class="warn">above the high mark almost everything left is from the last few minutes: the cap is too small for the ingest rate. Raise the cap.</dd>{{end}}
+  </dl>
+  {{- if .FloorWarn}}<p class="warn" role="status">{{.FloorText}}</p>{{end}}
+  {{- end}}{{end}}
+  {{- else}}
+  <p class="state unknown">Unknown: the engine status is not connected.</p>
+  {{- end}}
+  {{- end}}
+  <dl class="kv">
+    {{- if and .CovKnown .Dropped}}<dt>Dropped at intake (queue full)</dt><dd class="warn">{{.Dropped}}</dd>{{end}}
+    {{- with .Conns}}{{if .Refused}}<dt>Web connections refused</dt><dd class="warn">{{.Refused}} since start, at the cap of {{.Max}} open connections (<code>AEGIS_MAX_CONNS</code>)</dd>{{end}}{{end}}
+    {{- if not .StoreKnown}}
+    <dt>Storage</dt><dd>unknown</dd>
+    {{- else}}{{with .Sizes}}{{if .Quota}}
+    <dt>Storage</dt><dd>{{.Used}} in use{{if .Cap}} of the {{.Cap}} cap{{else}} (no cap){{end}}</dd>
+    <dt>On disk</dt><dd>database file {{.File}}, write-ahead log {{.WAL}}. Deleted events leave free pages in the file that new events reuse, so the file can be larger than the space in use; the cap bounds the space in use.</dd>
+    {{- else}}
+    <dt>On disk</dt><dd>{{.Disk}} (database file and write-ahead log)</dd>
+    {{- if .Cap}}<dt>Size cap</dt><dd>{{.Cap}}, on the space in use, not on the file size</dd>{{end}}
+    {{- end}}{{end}}{{end}}
+  </dl>
+</section>
+</div>
+<section aria-labelledby="h-recent">
+  <h2 id="h-recent">Newest open incidents</h2>
+  {{- if not .RecentKnown}}
+  <p class="state unknown">Unknown: the database did not answer.</p>
+  {{- else if .Recent}}
+  {{template "incidentList" .Recent}}
+  <p><a href="/incidents">All incidents</a></p>
+  {{- else}}
+  <p class="card">No open incidents are recorded. That is not proof nothing happened: check coverage above.</p>
+  {{- end}}
+</section>
+{{- end}}
+{{end}}

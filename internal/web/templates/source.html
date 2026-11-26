@@ -1,0 +1,93 @@
+{{define "content"}}
+{{- $csrf := .CSRF}}
+{{- with .Data}}
+{{- if .Token}}
+<section class="card reveal" aria-labelledby="h-tok">
+  <h2 id="h-tok">Ingest token for {{.In.ID}}</h2>
+  <p>Copy it now. It is shown only this once and cannot be shown again.</p>
+  <p><code class="token">{{.Token}}</code></p>
+  <p class="help">Send it as <code>Authorization: Bearer &lt;token&gt;</code> to <code>POST /api/v1/ingest</code>.</p>
+</section>
+{{- end}}
+{{- if .UnservedEnv}}
+<p class="alert warning" role="status">No listener runs for {{.In.Type}} sources, so {{if .Editing}}this source{{else}}a {{.In.Type}} source{{end}} cannot receive anything. Set <code>{{.UnservedEnv}}</code>{{if .UnservedTLS}} and a certificate (<code>AEGIS_SYSLOG_TLS_CERT_FILE</code> and <code>AEGIS_SYSLOG_TLS_KEY_FILE</code>, or the web certificate){{end}} (see the configuration guide) and restart Security Goblin; the service log's intake listeners line says which listeners run.</p>
+{{- end}}
+<form method="post" action="{{if .Editing}}/sources/edit{{else}}/sources/new{{end}}" class="card form">
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  {{- if .Editing}}
+  <input type="hidden" name="id" value="{{.In.ID}}">
+  <input type="hidden" name="type" value="{{.In.Type}}">
+  <p><strong>{{.In.ID}}</strong> <span class="muted">· {{.In.Type}}</span></p>
+  {{- else}}
+  <label for="s-id">Id</label>
+  <input id="s-id" name="id" value="{{.In.ID}}" required maxlength="64" pattern="[A-Za-z0-9._:\-]{1,64}" aria-describedby="s-id-help" autocapitalize="none" spellcheck="false">
+  <p id="s-id-help" class="help">Short and stable, such as fw-main. Events are stored under it. It cannot change later.</p>
+  <label for="s-type">Type</label>
+  <select id="s-type" name="type">
+    {{- range .Types}}<option value="{{.}}"{{if eq (print .) $.Data.In.Type}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  {{- end}}
+  <label for="s-name">Display name</label>
+  <input id="s-name" name="name" value="{{.In.Name}}" maxlength="128" autocomplete="off">
+  <label for="s-preset">Parsers</label>
+  <select id="s-preset" name="preset">
+    {{- range .Presets}}<option value="{{.}}"{{if eq . $.Data.In.Preset}} selected{{end}}>{{.}}: {{join (index $.Data.PresetList .) ", "}}</option>{{end}}
+    <option value="custom"{{if eq .In.Preset "custom"}} selected{{end}}>custom list below</option>
+  </select>
+  <label for="s-parsers">Custom parser list <span class="muted">(used with “custom”, tried in order)</span></label>
+  <input id="s-parsers" name="parsers" value="{{.In.Parsers}}" maxlength="1024" aria-describedby="s-parsers-help">
+  <p id="s-parsers-help" class="help">Known parsers: {{join .Parsers ", "}}.</p>
+  <label for="s-allow">Allowed senders <span class="muted">(syslog types)</span></label>
+  <textarea id="s-allow" name="allow" rows="3" maxlength="8000" aria-describedby="s-allow-help">{{.In.AllowCIDRs}}</textarea>
+  <p id="s-allow-help" class="help">Addresses or CIDR prefixes, one per line, such as 192.0.2.10 or 198.51.100.0/24. Empty refuses every sender. /0 is never accepted.</p>
+  <label for="s-pin">Client certificate SHA-256 <span class="muted">(syslog over TLS, optional)</span></label>
+  <input id="s-pin" name="cert_pin" value="{{.In.CertPin}}" maxlength="95" autocomplete="off" spellcheck="false">
+  <label for="s-file">File path <span class="muted">(file type)</span></label>
+  <input id="s-file" name="file_path" value="{{.In.FilePath}}" maxlength="1024" placeholder="/var/log/auth.log" spellcheck="false">
+  <label for="s-exp">Expected at least every (minutes)</label>
+  <input id="s-exp" name="expected_minutes" type="number" min="0" max="10080" value="{{.In.Expected}}" aria-describedby="s-exp-help">
+  <p id="s-exp-help" class="help">If nothing arrives for longer, the source shows as stale and a sensor-loss finding opens. 0 means not set: its freshness shows as unknown.</p>
+  <label class="check"><input type="checkbox" name="enabled" value="1"{{if .In.Enabled}} checked{{end}}> Enabled</label>
+  <label for="s-cur">Your current password</label>
+  <input id="s-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+  <button type="submit">{{if .Editing}}Save changes{{else}}Add source{{end}}</button>
+</form>
+
+{{- if .Help}}
+<section class="card" aria-labelledby="h-help">
+  <h2 id="h-help">How to send logs</h2>
+  <p class="help">Replace &lt;security-goblin&gt; with this server's address and &lt;port&gt; with the listener port for this type.</p>
+  {{- range .Help}}
+  <h3>{{.Title}}</h3>
+  <ul>{{range .Steps}}<li>{{.}}</li>{{end}}</ul>
+  {{- if .Code}}<pre class="code">{{.Code}}</pre>{{end}}
+  {{- end}}
+</section>
+{{- end}}
+
+{{- if .Editing}}
+<div class="grid">
+{{- if eq .In.Type "http"}}
+<form method="post" action="/sources/rotate" class="card">
+  <h2>Rotate the token</h2>
+  <p class="help">Makes a new token and shows it once. The old token stops working.</p>
+  <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="id" value="{{.In.ID}}">
+  <label for="r-cur">Your current password</label>
+  <input id="r-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+  <button type="submit" class="quiet">Rotate token</button>
+</form>
+{{- end}}
+<form method="post" action="/sources/delete" class="card danger-zone">
+  <h2>Delete this source</h2>
+  <p class="help">Intake stops accepting it. Stored events stay until retention removes them.</p>
+  <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="id" value="{{.In.ID}}">
+  <label for="d-confirm">Type <strong>{{.In.ID}}</strong> to confirm</label>
+  <input id="d-confirm" name="confirm" required maxlength="64" autocomplete="off" spellcheck="false">
+  <label for="d-cur">Your current password</label>
+  <input id="d-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+  <button type="submit" class="danger">Delete source</button>
+</form>
+</div>
+{{- end}}
+{{- end}}
+{{end}}

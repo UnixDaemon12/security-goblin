@@ -1,0 +1,60 @@
+{{define "content"}}
+{{- $admin := .IsAdmin}}
+{{- with .Data}}
+{{- if .Unserved}}
+<section class="alert warning" role="status" aria-labelledby="h-unserved">
+  <h2 id="h-unserved">Sources that cannot receive anything</h2>
+  <p>No syslog listener runs for these enabled sources' transport, so nothing they send arrives. Set the variable shown (see the configuration guide) and restart Security Goblin; the service log's intake listeners line says which listeners run.</p>
+  <ul class="plain">
+  {{- range .Unserved}}<li><a href="/sources/edit?id={{.ID}}">{{.ID}}</a> ({{.Type}}): set <code>{{.Env}}</code>{{if .TLS}} and a certificate (<code>AEGIS_SYSLOG_TLS_CERT_FILE</code> and <code>AEGIS_SYSLOG_TLS_KEY_FILE</code>, or the web certificate){{end}}</li>{{end}}
+  </ul>
+</section>
+{{- end}}
+<section class="card">
+  <ul class="tally">
+    <li class="fresh"><strong>{{.Summary.Fresh}}</strong> fresh</li>
+    <li class="stale"><strong>{{.Summary.Stale}}</strong> stale</li>
+    <li class="silent"><strong>{{.Summary.Silent}}</strong> silent</li>
+    <li class="never"><strong>{{.Summary.Never}}</strong> never seen</li>
+    <li class="unknown"><strong>{{.Summary.Unknown}}</strong> unknown</li>
+    <li class="disabled"><strong>{{.Summary.Disabled}}</strong> disabled</li>
+  </ul>
+  <p class="help">Fresh: received within the expected interval. Stale: late. Silent: more than four intervals late. Unknown: no expected interval set, so lateness cannot be judged.</p>
+  {{- if $admin}}<p><a class="button" href="/sources/new">Add a source</a></p>{{end}}
+</section>
+{{- if .Rows}}
+<div class="tablewrap">
+<table>
+  <caption>Sources</caption>
+  <thead><tr><th scope="col">Source</th><th scope="col">State</th><th scope="col">Last receipt</th><th scope="col">Events 24 h</th><th scope="col">Parsed</th><th scope="col">Unsupported</th><th scope="col">Malformed</th><th scope="col">Dropped</th><th scope="col">Refused</th>{{if $admin}}<th scope="col"><span class="sr">Actions</span></th>{{end}}</tr></thead>
+  <tbody>
+  {{- range .Rows}}
+  <tr id="src-{{.ID}}">
+    <th scope="row">{{vis .Name}}<br><span class="muted small">{{.ID}} · {{.Type}} · {{vis .Parsers}}</span></th>
+    <td><span class="pill {{.State}}">{{.State}}</span><br><span class="muted small">every {{.Every}}</span></td>
+    <td>{{.Age}}<br><span class="muted small">{{.LastReceipt}}</span></td>
+    <td>{{.Events24h}}</td>
+    <td>{{.Totals.Parsed}}</td>
+    <td>{{.Totals.Unsupported}}</td>
+    <td>{{.Totals.Malformed}}</td>
+    <td>{{if .Totals.Dropped}}<span class="warn">{{.Totals.Dropped}}</span>{{else}}0{{end}}</td>
+    <td>{{.Totals.Refused}}</td>
+    {{- if $admin}}<td><a href="/sources/edit?id={{.ID}}">Edit</a></td>{{end}}
+  </tr>
+  {{- end}}
+  </tbody>
+</table>
+</div>
+{{- else}}
+<p class="card">No sources are configured, so nothing is being watched.</p>
+{{- end}}
+{{- if .Unconfigured}}
+<section class="card">
+  <h2>Counts for sources no longer configured</h2>
+  <ul class="plain">
+  {{- range .Unconfigured}}<li>{{vis .Source}}: {{.Totals.Parsed}} parsed, {{.Totals.Refused}} refused</li>{{end}}
+  </ul>
+</section>
+{{- end}}
+{{- end}}
+{{end}}

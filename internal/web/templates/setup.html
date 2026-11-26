@@ -1,0 +1,17 @@
+{{define "content"}}
+<p class="lede">Create the first admin account. Print the setup code on the server with <code>aegis setup-code</code> (in Docker: <code>docker compose exec security-goblin /aegis setup-code</code>), or read the <code>setup-code</code> file in the data directory. It is never written to the log. It works for 60 minutes.</p>
+<form method="post" action="/setup" class="card narrow">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label for="code">Setup code</label>
+  <input id="code" name="code" autocomplete="off" spellcheck="false" required maxlength="64">
+  <label for="name">Admin user name</label>
+  <input id="name" name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" pattern="[a-z0-9._\-]{1,64}" aria-describedby="name-help">
+  <p id="name-help" class="help">Lower-case letters, digits, dots, dashes, underscores.</p>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024" aria-describedby="pw-help">
+  <p id="pw-help" class="help">At least 12 characters. A few random words work well.</p>
+  <label for="confirm">Password again</label>
+  <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+  <button type="submit">Create admin</button>
+</form>
+{{end}}

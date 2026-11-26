@@ -1,0 +1,119 @@
+{{define "content"}}
+{{- $csrf := .CSRF}}{{$admin := .IsAdmin}}
+{{- with .Data}}
+{{- with .Inc}}
+<section class="card summary" aria-labelledby="h-sum">
+  <p><span class="sev sev-{{.Severity}}">{{.Severity}}</span> <span class="pill">{{.Status}}</span>{{if .Snoozed}} <span class="pill stale">snoozed until {{.Snoozed}}</span>{{end}}</p>
+  <h2 id="h-sum">{{vis .Title}}</h2>
+  {{- if .Flood}}<p class="alert notice" role="status"><strong>{{.FloodLine}}.</strong> This source passed the rule's hourly limit on new incidents, so new groups were counted here instead of opening their own incidents. Look at the findings below for who and where; a detection of another rule still opens its own incident.</p>{{end}}
+  <dl class="kv">
+    <dt>Rule</dt><dd>{{vis .Rule}}</dd>
+    <dt>Confidence</dt><dd>{{.Confidence}}</dd>
+    {{- if .Subject}}<dt>Subject</dt><dd>{{vis .Subject}}</dd>{{end}}
+    {{- if .Remote}}<dt>Remote address</dt><dd>{{vis .Remote}}</dd>{{end}}
+    {{- if .Source}}<dt>Source</dt><dd>{{vis .Source}}</dd>{{end}}
+    <dt>Opened</dt><dd>{{.Opened}}</dd>
+    <dt>Last seen</dt><dd>{{.LastSeen}} ({{.Age}})</dd>
+    <dt>Findings</dt><dd>{{.Findings}} <span class="muted">(including repeats counted on this incident)</span></dd>
+    {{- if .NewSinceAck}}<dt>New since acknowledged</dt><dd class="warn">{{.NewSinceAck}} new since acknowledged <span class="muted">(findings that joined after the acknowledgement; they were not announced)</span></dd>{{end}}
+    <dt>Events</dt><dd>{{.Events}} <span class="muted">(every evidence event ever linked)</span></dd>
+    {{- if .Flood}}<dt>Findings folded</dt><dd>{{.FoldedFindings}} <span class="muted">(findings that would have opened new incidents)</span></dd>{{end}}
+    {{- if .AddrOverflow}}<dt>Addresses beyond the per-incident limit</dt><dd>{{.AddrOverflow}} <span class="muted">(findings from addresses past the first 256 are counted here, not listed as their own finding rows)</span></dd>{{end}}
+    {{- if .Released}}<dt>Evidence released</dt><dd class="warn">{{.Released}} evidence events no longer kept as evidence (still in event search until retention deletes them); they are not in the evidence below</dd>{{end}}
+    {{- if .Deleted}}<dt>Evidence deleted</dt><dd class="warn">{{.Deleted}} evidence events deleted by size retention before their findings were stored</dd>{{end}}
+  </dl>
+  <p class="help">Severity and confidence are separate: confidence says how sure the rule is that the pattern means what its title says.</p>
+</section>
+{{- end}}
+
+{{- if $admin}}
+<section class="card actions" aria-labelledby="h-act">
+  <h2 id="h-act">Respond</h2>
+  <div class="row">
+  <form method="post" action="/incidents/status/{{.Inc.ID}}" class="stack">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="reason">Reason <span class="muted">(needed to resolve or reopen)</span></label>
+    <input id="reason" name="reason" maxlength="1024" autocomplete="off">
+    <div class="buttons">
+      {{- if .CanAck}}<button type="submit" name="to" value="acknowledged">Acknowledge</button>{{end}}
+      {{- if .CanResolve}}<button type="submit" name="to" value="resolved">Resolve</button>{{end}}
+      {{- if .CanReopen}}<button type="submit" name="to" value="open" class="quiet">Reopen</button>{{end}}
+    </div>
+  </form>
+  <form method="post" action="/incidents/snooze/{{.Inc.ID}}" class="stack">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="snooze">Snooze</label>
+    <select id="snooze" name="for">
+      {{- range .Snoozes}}<option value="{{.}}">for {{.}}</option>{{end}}
+      <option value="off">stop snoozing</option>
+    </select>
+    <div class="buttons"><button type="submit" class="quiet">Set snooze</button></div>
+    <p class="help">A snoozed incident is hidden from the default list but still records new findings.</p>
+  </form>
+  <form method="post" action="/incidents/export/{{.Inc.ID}}" class="stack">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <p class="label">Export</p>
+    <p class="help">A redacted JSON file: subjects, addresses, hosts and sources become one-off pseudonyms; raw lines and notes are left out. The export is audited.</p>
+    <div class="buttons"><button type="submit" class="quiet">Download export</button></div>
+  </form>
+  </div>
+</section>
+{{- end}}
+
+<section aria-labelledby="h-find">
+  <h2 id="h-find">Findings</h2>
+  <p class="help">This list shows the recorded finding rows. The Findings count above also includes repeats coalesced into the incident (counted, but not stored as their own rows).</p>
+  <ol class="timeline">
+    {{- range .Findings}}
+    <li>
+      <p><span class="when">{{.At}}</span> <span class="sev sev-{{.Severity}}">{{.Severity}}</span> {{vis .Title}}</p>
+      <p class="muted small">{{vis .Rule}} rev {{.Revision}} · confidence {{.Confidence}} · {{.Count}} events in the window · {{.Evidence}} kept as evidence{{if .Subject}} · {{vis .Subject}}{{end}}{{if .Remote}} · {{vis .Remote}}{{end}}{{if .Source}} · {{vis .Source}}{{end}}{{if .Released}} · <span class="warn">{{.Released}} evidence events no longer kept as evidence (still in event search until retention deletes them)</span>{{end}}{{if .Pruned}} · <span class="warn">{{.Pruned}} evidence events deleted by size retention before this finding was stored</span>{{end}}</p>
+    </li>
+    {{- else}}
+    <li>No findings recorded.</li>
+    {{- end}}
+  </ol>
+</section>
+
+<section aria-labelledby="h-ev">
+  <h2 id="h-ev">Evidence</h2>
+  <p class="help">Normalized fields as parsed. Hosts, subjects and addresses are what the source claimed.{{if .RawWithheld}} {{.RawWithheld}} raw lines are kept but shown to admins only.{{end}}</p>
+  {{template "eventTable" .Evidence}}
+  {{- if or .EvidenceMore .EvidenceNewest}}<p class="help">Evidence is shown 200 events at a time, newest first. The export holds up to 5000.</p>
+  <nav class="pager" aria-label="Evidence pages">{{if .EvidenceNewest}}<a href="{{.EvidenceNewest}}">Newest evidence</a>{{end}}{{if .EvidenceOlder}} <a href="{{.EvidenceOlder}}">Older evidence</a>{{end}}</nav>{{end}}
+</section>
+
+{{template "relatedContext" .Context}}
+
+<section aria-labelledby="h-notes">
+  <h2 id="h-notes">Notes</h2>
+  {{- range .Notes}}
+  <article class="card note">
+    <p class="muted small">{{vis .Author}} · {{.At}}</p>
+    <p class="notetext">{{visLines .Text}}</p>
+  </article>
+  {{- else}}
+  <p class="muted">No notes yet.</p>
+  {{- end}}
+  {{- if $admin}}
+  <form method="post" action="/incidents/note/{{.Inc.ID}}" class="card narrow">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="note">Add a note</label>
+    <textarea id="note" name="text" rows="4" maxlength="4096" required></textarea>
+    <button type="submit">Add note</button>
+  </form>
+  {{- end}}
+</section>
+
+{{- if .History}}
+<section aria-labelledby="h-hist">
+  <h2 id="h-hist">Status history</h2>
+  <ul class="plain">
+    {{- range .History}}
+    <li><span class="when">{{.At}}</span> {{vis .Actor}}: {{.From}} → {{.To}}{{if .Reason}} <span class="muted">“{{vis .Reason}}”</span>{{end}}</li>
+    {{- end}}
+  </ul>
+</section>
+{{- end}}
+{{- end}}
+{{end}}

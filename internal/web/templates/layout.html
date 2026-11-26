@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="same-origin">
+<title>{{.Title}} · Security Goblin</title>
+<link rel="stylesheet" href="{{.CSS}}">
+<link rel="icon" href="{{.Logo}}" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/"><img src="{{.Logo}}" alt="" width="32" height="32"><span>Security Goblin</span></a>
+  {{- if .User}}
+  <nav aria-label="Main">
+    <a href="/"{{if eq .Nav "home"}} aria-current="page"{{end}}>Overview</a>
+    <a href="/incidents"{{if eq .Nav "incidents"}} aria-current="page"{{end}}>Incidents</a>
+    <a href="/events"{{if eq .Nav "events"}} aria-current="page"{{end}}>Events</a>
+    <a href="/sources"{{if eq .Nav "sources"}} aria-current="page"{{end}}>Sources</a>
+    {{- if .IsAdmin}}
+    <a href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>Settings</a>
+    <a href="/users"{{if eq .Nav "users"}} aria-current="page"{{end}}>Users</a>
+    <a href="/tokens"{{if eq .Nav "tokens"}} aria-current="page"{{end}}>API tokens</a>
+    <a href="/audit"{{if eq .Nav "audit"}} aria-current="page"{{end}}>Audit log</a>
+    {{- end}}
+    <a href="/account"{{if eq .Nav "account"}} aria-current="page"{{end}}>Account</a>
+  </nav>
+  <form method="post" action="/logout" class="signout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <span class="who">{{.User}} <span class="role">{{.Role}}</span></span>
+    <button type="submit" class="quiet">Sign out</button>
+  </form>
+  {{- end}}
+</header>
+<main id="main">
+<h1>{{.Title}}</h1>
+{{- if .Error}}
+<p class="alert error" role="alert">{{.Error}}</p>
+{{- end}}
+{{- if .Notice}}
+<p class="alert notice" role="status">{{.Notice}}</p>
+{{- end}}
+{{template "content" .}}
+</main>
+</body>
+</html>

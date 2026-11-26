@@ -1,0 +1,193 @@
+/* Security Goblin: calm, readable, no script. Light and dark follow the system. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4ee;
+  --panel: #fffdf8;
+  --ink: #1d2733;
+  --muted: #566170;
+  --line: #ddd6c6;
+  --accent: #8f6200; /* 4.9:1 on --bg, 5.3:1 on --panel (WCAG AA 4.5:1) */
+  --accent-ink: #ffffff;
+  --focus: #1d5fd1;
+  --error-bg: #fbe9e7;
+  --error-ink: #8a1c10;
+  --notice-bg: #e7f3ea;
+  --notice-ink: #1d5a2b;
+  --warn-bg: #fbf0d6;
+  --warn-ink: #6b4500;
+  --warn: #8a5a00;
+  --ok: #1d6b3a;
+  --sev-critical: #a1140b;
+  --sev-high: #b54708;
+  --sev-medium: #8a6100;
+  --sev-low: #2a5f9e;
+  --sev-info: #566170;
+  --radius: 10px;
+  font-size: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12171e;
+    --panel: #192330;
+    --ink: #e9edf2;
+    --muted: #a8b3c0;
+    --line: #2c3a4b;
+    --accent: #eeb437;
+    --accent-ink: #192330;
+    --focus: #8ab4ff;
+    --error-bg: #3a1d1a;
+    --error-ink: #ffb4a8;
+    --notice-bg: #17331f;
+    --notice-ink: #a9e2b6;
+    --warn-bg: #3a2d10;
+    --warn-ink: #ffd88a;
+    --warn: #ffcf70;
+    --ok: #8fdca8;
+    --sev-critical: #ff8a80;
+    --sev-high: #ffb26b;
+    --sev-medium: #f2cf66;
+    --sev-low: #8ab4ff;
+    --sev-info: #a8b3c0;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); }
+body {
+  margin: 0;
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible,
+input[type="datetime-local"]:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.skip { position: absolute; left: -999px; top: 0; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--panel); padding: .5rem 1rem; z-index: 10; }
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem;
+  padding: .75rem 1.25rem; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+.brand img { border-radius: 8px; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+nav a { color: var(--muted); text-decoration: none; padding: .25rem 0; border-bottom: 2px solid transparent; }
+nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.signout { margin-left: auto; display: flex; align-items: center; gap: .75rem; }
+.who { color: var(--muted); font-size: .9rem; }
+.role { text-transform: uppercase; font-size: .7rem; letter-spacing: .05em; border: 1px solid var(--line); border-radius: 4px; padding: 0 .3rem; }
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+h1 { font-size: 1.6rem; margin: .5rem 0 1rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+.lede, .help { color: var(--muted); }
+.help { font-size: .9rem; margin: .25rem 0 .75rem; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; margin: 1rem 0; }
+.narrow { max-width: 28rem; }
+.reveal { border-color: var(--accent); }
+label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
+label.check { font-weight: 400; display: flex; align-items: center; gap: .5rem; margin: .25rem 0; }
+input, select {
+  width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: .5rem .6rem;
+}
+input[type="checkbox"], input[type="radio"] { width: auto; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: .75rem 0; padding: .5rem .75rem; }
+legend { font-weight: 600; padding: 0 .25rem; }
+button {
+  font: inherit; font-weight: 600; cursor: pointer; margin-top: 1rem;
+  background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: .55rem 1rem;
+}
+button.quiet { background: transparent; color: var(--muted); border: 1px solid var(--line); margin: 0; padding: .3rem .7rem; }
+button.danger { background: var(--error-ink); color: var(--panel); }
+form.inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; margin: .5rem 0; }
+form.inline label { margin: 0; font-weight: 400; font-size: .9rem; }
+form.inline input, form.inline select { width: auto; min-width: 9rem; }
+form.inline button { margin: 0; }
+.alert { border-radius: 6px; padding: .75rem 1rem; margin: 0 0 1rem; }
+.alert.error { background: var(--error-bg); color: var(--error-ink); }
+.alert.notice { background: var(--notice-bg); color: var(--notice-ink); }
+/* Something needs the admin's attention (not a success): warning colours. */
+.alert.warning { background: var(--warn-bg); color: var(--warn-ink); }
+/* position: relative keeps visually hidden (.sr) headers inside the scroller,
+   so a wide table scrolls in its box and never widens the page. */
+.tablewrap { overflow-x: auto; position: relative; }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+caption { text-align: left; font-weight: 700; padding: .5rem 0; }
+th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { color: var(--muted); font-size: .85rem; font-weight: 600; }
+.tag { font-size: .75rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; }
+.tag.warn { color: var(--warn); border-color: var(--warn); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
+code.token { display: inline-block; word-break: break-all; background: var(--bg); padding: .4rem .6rem; border-radius: 6px; border: 1px solid var(--line); }
+details summary { cursor: pointer; color: var(--accent); }
+/* product pages */
+h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 1rem; align-items: start; }
+.big { font-size: 2.4rem; font-weight: 700; margin: 0; line-height: 1.1; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.warn { color: var(--warn); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.state.unknown { color: var(--warn); font-weight: 600; }
+ul.plain, ul.sevs, ul.tally, ul.incidents, ol.timeline { list-style: none; padding: 0; margin: .5rem 0; }
+ul.sevs { display: flex; flex-wrap: wrap; gap: .4rem; }
+ul.sevs a { text-decoration: none; }
+ul.tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
+ul.tally li { border: 1px solid var(--line); border-radius: 8px; padding: .4rem .6rem; color: var(--muted); }
+ul.tally strong { display: block; font-size: 1.4rem; color: var(--ink); }
+ul.tally .stale strong, ul.tally .silent strong, ul.tally .never strong { color: var(--warn); }
+ul.tally .unknown strong { color: var(--warn); }
+.sev, .pill { display: inline-block; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  border: 1px solid currentColor; border-radius: 999px; padding: 0 .5rem; line-height: 1.6; color: var(--muted); }
+.sev-critical { color: var(--sev-critical); }
+.sev-high { color: var(--sev-high); }
+.sev-medium { color: var(--sev-medium); }
+.sev-low { color: var(--sev-low); }
+.sev-info { color: var(--sev-info); }
+.pill.fresh, .pill.success, .pill.pass { color: var(--ok); }
+.pill.stale, .pill.silent, .pill.never, .pill.failure, .pill.block, .pill.unknown { color: var(--warn); }
+ul.incidents { display: grid; gap: .5rem; }
+li.incident a { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; padding: .8rem 1rem; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; }
+li.incident a:hover { border-color: var(--accent); }
+li.incident .title { font-weight: 600; overflow-wrap: anywhere; }
+/* The severity pill keeps its own height when the title wraps over several lines. */
+li.incident .sev { align-self: start; justify-self: start; }
+li.incident .meta, li.incident .who { grid-column: 2; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+/* The flood line keeps its warn colour and sits under the title, never in the severity column. */
+li.incident .flood { grid-column: 2; font-size: .85rem; overflow-wrap: anywhere; }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: .2rem .9rem; margin: .5rem 0; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+form.filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-end; }
+form.filters label { margin: 0; font-weight: 400; font-size: .9rem; }
+form.filters input, form.filters select { width: auto; min-width: 9rem; }
+form.filters button { margin: 0; }
+form.filters input[type="checkbox"], form.inline input[type="checkbox"] { min-width: 0; width: auto; }
+.pager { display: flex; gap: 1rem; margin: 1rem 0; }
+.actions .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 1.5rem; }
+.stack label, .stack .label { font-weight: 600; margin: 0 0 .25rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.buttons button { margin-top: .5rem; }
+ol.timeline li { border-left: 2px solid var(--line); padding: .1rem 0 .6rem 1rem; margin-left: .3rem; }
+ol.timeline p { margin: .1rem 0; overflow-wrap: anywhere; }
+.when { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
+.note .notetext { white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem .6rem; }
+pre.raw, pre.code { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: .6rem .75rem; font: .85rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+/* Setup lines are copied as they are: never wrapped inside a token; a long line scrolls inside its box. */
+pre.code { white-space: pre; overflow-wrap: normal; overflow-x: auto; max-width: 100%; }
+table.events td { font-size: .9rem; overflow-wrap: anywhere; }
+a.button { display: inline-block; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: .5rem 1rem; font-weight: 600; text-decoration: none; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.danger-zone { border-color: var(--error-ink); }
+@media (max-width: 40rem) {
+  main { padding: 1rem 1rem 2rem; }
+  .signout { margin-left: 0; }
+  form.filters input, form.filters select { min-width: 0; width: 100%; }
+  form.filters label { flex: 1 1 100%; }
+  dl.kv { grid-template-columns: 1fr; }
+  dl.kv dd { margin-bottom: .35rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

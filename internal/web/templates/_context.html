@@ -1,0 +1,11 @@
+{{define "relatedContext"}}
+<section class="card" aria-labelledby="h-ctx">
+  <h2 id="h-ctx">Related context</h2>
+  <dl class="kv">
+    {{- range .Rows}}
+    <dt>{{.Tool}}</dt><dd>{{if .Paired}}{{.Status}}{{else}}<span class="muted">context: {{.Status}}</span>{{end}}</dd>
+    {{- end}}
+  </dl>
+  <p class="help">Context from paired suite tools is another tool's view of the same host or address, fetched separately. It is context, not proof, and it is never part of this incident's evidence.</p>
+</section>
+{{end}}

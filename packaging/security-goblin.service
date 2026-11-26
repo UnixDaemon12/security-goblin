@@ -1,0 +1,70 @@
+# Security Goblin (CLI: aegis) as a hardened system service.
+# Installed by: packaging/install-linux.sh --system
+# Local changes belong in a drop-in (systemctl edit security-goblin), not here.
+[Unit]
+Description=Security Goblin security event monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=security-goblin
+Group=security-goblin
+ExecStart=/usr/local/bin/aegis serve
+Restart=on-failure
+RestartSec=5s
+
+# Settings. Override in /etc/security-goblin/aegis.env (created once by the
+# installer, never overwritten). The listener stays on loopback by default.
+Environment=AEGIS_DATA_DIR=/var/lib/security-goblin
+Environment=AEGIS_LISTEN=127.0.0.1:8743
+EnvironmentFile=-/etc/security-goblin/aegis.env
+
+# The master key reaches the service as a systemd credential; the service
+# user cannot read /etc/security-goblin/master.key itself.
+LoadCredential=aegis-master-key:/etc/security-goblin/master.key
+
+# Filesystem
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/var/lib/security-goblin
+StateDirectory=security-goblin
+StateDirectoryMode=0700
+
+# Privileges. No capabilities; the installer adds CAP_NET_BIND_SERVICE in a
+# drop-in only when --low-ports is given (to listen on 514 or 443).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+
+# Network and system calls
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+# Resources
+MemoryMax=512M
+TasksMax=256
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

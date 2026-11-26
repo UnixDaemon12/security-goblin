@@ -1,0 +1,215 @@
+{{define "content"}}
+{{- $csrf := .CSRF}}
+{{- with .Data}}
+{{- $lock := .Lockdown}}
+<p class="lede"><a href="/settings">Settings</a> · Suite pairing lets Map Goblin, Uptime Goblin and Queue Goblin read Security Goblin's security summary. Each pairing is allowed here, by a person, and can be removed here at any time.</p>
+
+{{- if not .On}}
+<section class="card" aria-labelledby="h-off">
+  <h2 id="h-off">Pairing is off</h2>
+  <p>{{.OffReason}}</p>
+</section>
+{{- else}}
+
+{{- if .Frozen}}
+<p class="alert error" role="alert"><strong>Suite pairing is frozen.</strong> A change to the pairing records could not be confirmed on disk, so every suite request is refused until they read back. Nothing needs pairing again: check the disk and the server log; this clears itself once the records read back.</p>
+{{- end}}
+{{- if $lock}}
+<p class="alert notice" role="status">UI lockdown is on (AEGIS_UI_LOCKDOWN=1). This page only lists pairings and removes access; opening a window, Allow, Resume and Rotate identity are turned off here.</p>
+{{- end}}
+{{- if not .Secure}}
+<p class="alert error" role="alert">This page did not arrive over HTTPS as Security Goblin judges it. Opening a window, the check words and Allow need HTTPS: reach Security Goblin through its own certificate, or through a TLS proxy listed in AEGIS_TRUSTED_PROXIES.</p>
+{{- end}}
+
+{{- with .Reveal}}
+<section class="card reveal" aria-labelledby="h-code">
+  <h2 id="h-code">Pairing code</h2>
+  <p>Type this code into the other tool now. It is shown only this once and is valid until <strong>{{.Expires}}</strong>.</p>
+  <p><code class="token" id="pair-code">{{.Code}}</code></p>
+  <dl class="kv">
+    <dt>Address the other tool uses</dt><dd><code>{{vis .Authority}}</code></dd>
+  </dl>
+  <p class="help">When the other tool connects, its request appears below with three check words. Compare them: the other tool shows three words for you to type here, and this page shows three words to type there.</p>
+</section>
+{{- end}}
+
+{{- with .Needs}}
+<section class="card danger-zone" aria-labelledby="h-needs">
+  <h2 id="h-needs">Needs you</h2>
+  <ul class="plain">
+    {{- range .}}
+    <li><span class="when">{{.At}}</span>{{if .Target}} <code>{{vis .Target}}</code>{{end}} {{.Text}}</li>
+    {{- end}}
+  </ul>
+</section>
+{{- end}}
+{{- if .NeedsUnavailable}}<p class="warn small">Needs you notices could not be read from the audit log right now.</p>{{end}}
+
+<section class="card" aria-labelledby="h-win">
+  <h2 id="h-win">Pairing window</h2>
+  {{- with .Window}}
+  <p><span class="pill">open</span> until {{.Expires}}</p>
+  <dl class="kv">
+    <dt>Address</dt><dd><code>{{vis .Authority}}</code></dd>
+    <dt>Only from</dt><dd>{{if .OnlyFrom}}<code>{{vis .OnlyFrom}}</code>{{else}}any address{{end}}</dd>
+    <dt>Opened</dt><dd>{{.Opened}}</dd>
+    <dt>Proven starts</dt><dd>{{.ProvenStarts}}</dd>
+  </dl>
+  {{- if .Refused}}
+  <details>
+    <summary>{{len .Refused}} refused requests{{if .RefusedMore}} (and {{.RefusedMore}} more){{end}}</summary>
+    <ul class="plain small">
+      {{- range .Refused}}
+      <li><span class="when">{{.At}}</span> {{vis .Addr}} {{.Reason}}{{if .ViaProxy}} · {{vis .ViaProxy}}{{end}}{{if .Host}} · Host {{vis .Host}}{{end}}{{if .ForwardedHost}} · X-Forwarded-Host {{vis .ForwardedHost}}{{end}}{{if .ForwardedProto}} · X-Forwarded-Proto {{vis .ForwardedProto}}{{end}}</li>
+      {{- end}}
+    </ul>
+  </details>
+  {{- end}}
+  <form method="post" action="/settings/pairing/close">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <button type="submit" class="quiet">Close the window</button>
+  </form>
+  {{- else}}
+  <p class="muted">No window is open. A window lasts 10 minutes and pairs one tool.</p>
+  {{- if not $lock}}
+  <form method="post" action="/settings/pairing/open">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label for="pw-addr">Address the other tool will use <span class="muted">(optional)</span></label>
+    <input id="pw-addr" name="address" maxlength="256" autocomplete="off" spellcheck="false" placeholder="https://security.example.com:8743">
+    <p class="help">{{if .Allowed}}Must be one of: {{range $i, $a := .Allowed}}{{if $i}}, {{end}}<code>{{vis $a}}</code>{{end}}. Empty uses the first.{{else}}Empty uses the address this page was reached at.{{end}}</p>
+    <label for="pw-only">Only accept from <span class="muted">(optional IP address or CIDR range)</span></label>
+    <input id="pw-only" name="only_from" maxlength="256" autocomplete="off" spellcheck="false" placeholder="192.0.2.0/24">
+    <label for="pw-cur">Your current password</label>
+    <input id="pw-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit"{{if not .Secure}} disabled{{end}}>Open pairing window</button>
+  </form>
+  {{- end}}
+  {{- end}}
+</section>
+
+<section aria-labelledby="h-pend">
+  <h2 id="h-pend">Waiting for you</h2>
+  {{- if .WordsWithheld}}<p class="warn">{{.WordsWithheld}} pairing requests are waiting. They are shown only over HTTPS.</p>{{end}}
+  {{- range .Pending}}
+  <article class="card">
+    <h3>{{vis .Name}} <span class="muted small">{{vis .Software}} {{vis .Version}}</span></h3>
+    <dl class="kv">
+      <dt>Fingerprint</dt><dd><code>{{.Fingerprint}}</code></dd>
+      <dt>From</dt><dd>{{vis .Source}}</dd>
+      <dt>Dialled</dt><dd><code>{{vis .Authority}}</code></dd>
+      <dt>Expires</dt><dd>{{.Expires}}</dd>
+      <dt>Words to type there</dt><dd><strong>{{.Words}}</strong></dd>
+    </dl>
+    {{- if .RevokedBefore}}<p class="warn">This key was revoked here on {{.RevokedBefore}}. Allow it again only if you know why.</p>{{end}}
+    {{- if not $lock}}
+    <form method="post" action="/settings/pairing/approve" class="stack">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <fieldset>
+        <legend>Share</legend>
+        {{- range .Bundles}}
+        {{- if .Offered}}
+        <label class="check"><input type="checkbox" name="bundle" value="{{.Name}}" checked> {{vis .Name}} (version {{.Version}})</label>
+        {{- else}}
+        <p class="muted small">{{vis .Name}}: not offered by this version</p>
+        {{- end}}
+        {{- end}}
+      </fieldset>
+      {{- if .Conflicts}}
+      <fieldset>
+        <legend>Already paired: {{range $i, $c := .Conflicts}}{{if $i}}; {{end}}{{vis $c}}{{end}}</legend>
+        <label class="check"><input type="radio" name="choice" value="replace"{{if .ReplaceDefault}} checked{{end}}> Replace the existing pairing</label>
+        <label class="check"><input type="radio" name="choice" value="second"> Add as a second instance</label>
+      </fieldset>
+      {{- end}}
+      <label for="pa-w-{{.ShortID}}">The three words the other tool shows</label>
+      <input id="pa-w-{{.ShortID}}" name="words" maxlength="128" autocomplete="off" spellcheck="false" required>
+      <p class="help">Type them exactly. Three wrong tries cancel the pairing and close the window.</p>
+      <label for="pa-o-{{.ShortID}}">Only accept this pairing from <span class="muted">(optional IP address or CIDR range)</span></label>
+      <input id="pa-o-{{.ShortID}}" name="only_from" maxlength="256" autocomplete="off" spellcheck="false">
+      <label for="pa-p-{{.ShortID}}">Your current password</label>
+      <input id="pa-p-{{.ShortID}}" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+      <div class="buttons"><button type="submit">Allow</button></div>
+    </form>
+    {{- end}}
+    <form method="post" action="/settings/pairing/deny">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <button type="submit" class="quiet">Deny</button>
+    </form>
+  </article>
+  {{- else}}
+  {{- if not .WordsWithheld}}<p class="muted">No pairing requests are waiting.</p>{{end}}
+  {{- end}}
+</section>
+
+<section aria-labelledby="h-paired">
+  <h2 id="h-paired">Paired tools</h2>
+  {{- range .Pairs}}
+  <article class="card">
+    <h3>{{vis .Name}} <span class="pill{{if .Revoked}} stale{{end}}">{{.State}}</span></h3>
+    <dl class="kv">
+      <dt>Fingerprint</dt><dd><code>{{.Fingerprint}}</code></dd>
+      <dt>Pair ID</dt><dd><code>{{.Short}}</code></dd>
+      <dt>Software</dt><dd>{{vis .Software}} {{vis .Version}}</dd>
+      <dt>Shares</dt><dd>{{if .Grants}}{{range $i, $g := .Grants}}{{if $i}}, {{end}}{{vis $g}}{{end}}{{else}}nothing{{end}}</dd>
+      {{- if .OnlyFrom}}<dt>Only from</dt><dd>{{range $i, $o := .OnlyFrom}}{{if $i}}, {{end}}<code>{{vis $o}}</code>{{end}}</dd>{{end}}
+      <dt>Allowed</dt><dd>{{.Allowed}}</dd>
+      <dt>Last seen</dt><dd>{{.LastSeen}}</dd>
+      <dt>Key generation</dt><dd>{{.Generation}}</dd>
+      {{- if .ReplacedBy}}<dt>Replaced by</dt><dd><code>{{.ReplacedBy}}</code></dd>{{end}}
+    </dl>
+    {{- if .Held}}
+    {{- if $lock}}
+    <p class="warn">Held after a restore from a backup: this tool refuses its requests. If this pairing was revoked or disconnected after the backup, revoke it. Otherwise confirm it with <code>aegis pair resume {{.PairID}}</code> while the server is stopped, or turn UI lockdown off and use Resume here, or pair it again.</p>
+    {{- else}}
+    <p class="warn">Held after a restore from a backup: this tool refuses its requests. If this pairing was revoked or disconnected after the backup, revoke it. Otherwise confirm it with Resume below (or <code>aegis pair resume {{.PairID}}</code> while the server is stopped), or pair it again.</p>
+    {{- end}}
+    {{- end}}
+    {{- if and .CanResume (not $lock)}}
+    <form method="post" action="/settings/pairing/resume" class="inline">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <input type="hidden" name="id" value="{{.PairID}}">
+      <label>Your password <input name="current_password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <button type="submit">Resume</button>
+    </form>
+    {{- end}}
+    {{- if .CanRevoke}}
+    <form method="post" action="/settings/pairing/revoke" class="inline">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      <input type="hidden" name="id" value="{{.PairID}}">
+      <label>Your password <input name="current_password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <button type="submit" class="danger">Revoke</button>
+    </form>
+    {{- end}}
+  </article>
+  {{- else}}
+  <p class="muted">No tools are paired.</p>
+  {{- end}}
+</section>
+
+<section class="card danger-zone" aria-labelledby="h-danger">
+  <h2 id="h-danger">Keys</h2>
+  <form method="post" action="/settings/pairing/disconnect" class="stack">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <p class="label">Disconnect all</p>
+    <p class="help">Ends every pairing, denies waiting requests, closes the window and replaces this tool's identity key. Every tool must pair again.</p>
+    <label class="check"><input type="checkbox" name="confirm" value="1" required> End every pairing</label>
+    <label for="dc-cur">Your current password</label>
+    <input id="dc-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <div class="buttons"><button type="submit" class="danger">Disconnect all</button></div>
+  </form>
+  {{- if not $lock}}
+  <form method="post" action="/settings/pairing/rotate" class="stack">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <p class="label">Rotate identity</p>
+    <p class="help">Gives this tool a new identity key. Paired tools move to it at their next calls; the old key answers for 30 days. Not possible while a pairing is under way.</p>
+    <label for="ro-cur">Your current password</label>
+    <input id="ro-cur" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <div class="buttons"><button type="submit" class="quiet">Rotate identity</button></div>
+  </form>
+  {{- end}}
+</section>
+{{- end}}
+{{- end}}
+{{end}}

@@ -1,0 +1,73 @@
+{{define "content"}}
+<p class="help">Every change below asks for your own current password. Three wrong tries end your session.</p>
+<div class="tablewrap">
+<table>
+  <caption>Accounts</caption>
+  <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Password set</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+  {{- $csrf := .CSRF}}
+  {{- range .Data}}
+  <tr>
+    <th scope="row">{{.Name}}{{if .Self}} <span class="tag">you</span>{{end}}</th>
+    <td>{{.Role}}</td>
+    <td>{{if .Disabled}}<span class="tag warn">disabled</span>{{else}}enabled{{end}}</td>
+    <td>{{.PasswordSet}}</td>
+    <td>
+      <details>
+        <summary>Change {{.Name}}</summary>
+        <form method="post" action="/users/role" class="inline">
+          <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="name" value="{{.Name}}">
+          <label>Role <select name="role"><option value="viewer"{{if eq .Role "viewer"}} selected{{end}}>viewer</option><option value="admin"{{if eq .Role "admin"}} selected{{end}}>admin</option></select></label>
+          <label>Your password <input name="current_password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Set role</button>
+        </form>
+        {{- if .Disabled}}
+        <form method="post" action="/users/enable" class="inline">
+          <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="name" value="{{.Name}}">
+          <label>Your password <input name="current_password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Enable</button>
+        </form>
+        {{- else}}
+        <form method="post" action="/users/disable" class="inline">
+          <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="name" value="{{.Name}}">
+          <label>Your password <input name="current_password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Disable</button>
+        </form>
+        {{- end}}
+        <form method="post" action="/users/password" class="inline">
+          <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="name" value="{{.Name}}">
+          <label>New password <input name="password" type="password" autocomplete="new-password" required minlength="12"></label>
+          <label>Again <input name="confirm" type="password" autocomplete="new-password" required minlength="12"></label>
+          <label>Your password <input name="current_password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Reset password</button>
+        </form>
+        <form method="post" action="/users/delete" class="inline">
+          <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="name" value="{{.Name}}">
+          <label>Your password <input name="current_password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" class="danger">Delete</button>
+        </form>
+      </details>
+    </td>
+  </tr>
+  {{- end}}
+  </tbody>
+</table>
+</div>
+<section class="card narrow">
+  <h2>Add a user</h2>
+  <form method="post" action="/users/create">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="new-name">User name</label>
+    <input id="new-name" name="name" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64" pattern="[a-z0-9._\-]{1,64}">
+    <label for="new-role">Role</label>
+    <select id="new-role" name="role"><option value="viewer" selected>viewer: reads incidents, events and coverage</option><option value="admin">admin: everything</option></select>
+    <label for="new-password">Password</label>
+    <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <label for="new-confirm">Password again</label>
+    <input id="new-confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="1024">
+    <label for="create-current">Your current password</label>
+    <input id="create-current" name="current_password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Add user</button>
+  </form>
+</section>
+{{end}}
