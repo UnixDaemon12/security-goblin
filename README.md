@@ -66,6 +66,59 @@ service uses its own account and stores data under
 [the service unit](packaging/security-goblin.service) and
 [the installer](packaging/install-linux.sh) for the shipped defaults.
 
+## Webhook signatures
+
+Outgoing notifications carry three headers: `X-SG-Event` (the event type),
+`X-SG-Delivery` (a delivery id, the same on every retry of one event) and
+`X-SG-Signature`, keyed with the signing secret from
+**Settings → Notifications**:
+
+```
+X-SG-Signature: t=<unix seconds>,v1=<hex>,v2=<hex>
+v1 = HMAC-SHA256(secret, "<t>." + body)
+v2 = HMAC-SHA256(secret, "v2.<t>.<X-SG-Delivery>." + body)
+```
+
+`v2` also covers the delivery id, so a captured request cannot be resent
+under a new `X-SG-Delivery` value to get past a receiver's duplicate check.
+Delivery ids are 1 to 64 ASCII letters, digits, `-` or `_` (today 32 hex
+characters). A receiver should:
+
+1. reject a header over 256 bytes, a field without `=`, or any field that
+   appears twice, and ignore fields it does not know;
+2. reject a `t` more than a few minutes from its own clock;
+3. compute `v2` from the raw body and the received `X-SG-Delivery` value and
+   compare it in constant time (ignore `v1` when `v2` is present);
+4. drop a delivery id it has already processed (deliveries are at least
+   once).
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: bytes, sig: str, delivery: str, body: bytes, tolerance=300) -> bool:
+    if len(sig) > 256 or not (0 < len(delivery) <= 64) or not all(
+        c.isascii() and (c.isalnum() or c in "-_") for c in delivery
+    ):
+        return False
+    fields = {}
+    for part in sig.split(","):
+        k, sep, v = part.partition("=")
+        if not sep or not k or k in fields:
+            return False
+        fields[k] = v
+    t, v2 = fields.get("t", ""), fields.get("v2")
+    if not (t.isascii() and t.isdigit()) or abs(time.time() - int(t)) > tolerance or v2 is None:
+        return False
+    want = hmac.new(secret, f"v2.{t}.{delivery}.".encode() + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want.encode(), v2.encode())
+```
+
+Go receivers can use `notify.VerifyDelivery`. `v1` is still sent so that
+existing receivers keep working, but it does not cover the delivery id and
+may be dropped in a later release; move receivers to `v2`. A receiver that
+only accepts a header with exactly the `t` and `v1` fields will reject the
+new header and must be updated.
+
 ## License
 
 [AGPL-3.0-or-later](LICENSE). The bundled BIP39 word list has its own
