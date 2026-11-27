@@ -181,6 +181,11 @@ func parseFilePath(v string) (string, bool) {
 			return "", false
 		}
 	}
+	for _, root := range deniedFileRoots {
+		if v == root || strings.HasPrefix(v, root+"/") {
+			return "", false
+		}
+	}
 	return v, true
 }
 
