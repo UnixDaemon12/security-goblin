@@ -126,10 +126,12 @@ func (c NonceCache) Check(id KeyID, nonce [16]byte, ts uint64, now time.Time, re
 		return NonceReplay
 	}
 	if len(m) >= st.perKey {
-		if revoke {
+		if !revoke {
+			return NonceBusy
+		}
+		if len(m) >= st.perKey+RevokeReserve {
 			return NonceFresh
 		}
-		return NonceBusy
 	}
 	m[nonce] = ts
 	return NonceFresh
