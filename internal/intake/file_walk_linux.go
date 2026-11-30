@@ -14,6 +14,14 @@ import (
 // follow (see openBeneath).
 const maxTrustedHops = 8
 
+// oPath is Linux's O_PATH, which syscall does not name on every
+// architecture; its value is the same on all of them that Go supports.
+// Directories on the way down are opened with it, which needs search
+// permission only, so a directory the service may pass through but not
+// list does not stop the open, just as it would not stop a plain open of
+// the full path.
+const oPath = 0x200000
+
 // openBeneath opens path read-only and non-blocking without following a
 // symlink in any component, not only the last. It walks the path from "/"
 // one component at a time with openat(O_NOFOLLOW), so a directory swapped
@@ -37,18 +45,18 @@ func walkOpen(path, name string, hops int) (*os.File, error) {
 		return nil, syscall.EINVAL
 	}
 	parts := strings.Split(path[1:], "/")
-	dir, err := openatRetry(-1, "/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC)
+	dir, err := openatRetry(-1, "/", oPath|syscall.O_DIRECTORY|syscall.O_CLOEXEC)
 	if err != nil {
 		return nil, err
 	}
 	trusted := rootOnly(dir)
 	for i, part := range parts {
 		last := i == len(parts)-1
-		flags := syscall.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+		flags := syscall.O_NOFOLLOW | syscall.O_CLOEXEC
 		if last {
-			flags |= syscall.O_NONBLOCK
+			flags |= syscall.O_RDONLY | syscall.O_NONBLOCK
 		} else {
-			flags |= syscall.O_DIRECTORY
+			flags |= oPath | syscall.O_DIRECTORY
 		}
 		fd, err := openatRetry(dir, part, flags)
 		syscall.Close(dir)

@@ -69,3 +69,34 @@ func TestOpenBeneathFollowsRootOwnedSymlink(t *testing.T) {
 	}
 	f.Close()
 }
+
+// A directory the service may search but not list (mode 0311 here, often
+// 0711 on a home directory) must not stop it reading a file inside, as a
+// plain open of the full path would not. Root ignores the mode, so this
+// only means something as another user.
+func TestOpenBeneathSearchOnlyParent(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read any directory; run as another user")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(base, "searchonly")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "app.log")
+	if err := os.WriteFile(file, []byte("line\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	f, err := openBeneath(file)
+	if err != nil {
+		t.Fatalf("open under a search-only directory: %v", err)
+	}
+	f.Close()
+}
