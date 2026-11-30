@@ -102,6 +102,9 @@ func ValidateURL(raw string, allowHTTP bool) (*url.URL, error) {
 		if !validHostname(name) {
 			return nil, urlError("host")
 		}
+		if trimmed := strings.TrimSuffix(name, "."); (trimmed == "localhost" || strings.HasSuffix(trimmed, ".localhost")) && !allowLoopback {
+			return nil, urlError("address")
+		}
 		private = name == "localhost" || !strings.Contains(name, ".")
 		for _, s := range privateSuffixes {
 			if strings.HasSuffix(name, s) {
@@ -213,7 +216,8 @@ func neverDial(a netip.Addr) bool {
 
 func neverDialPlain(a netip.Addr) bool {
 	if !a.IsValid() || a.IsUnspecified() || a.IsMulticast() || a.IsLinkLocalUnicast() ||
-		a.IsLinkLocalMulticast() || a.IsInterfaceLocalMulticast() || a == netip.AddrFrom4([4]byte{255, 255, 255, 255}) {
+		a.IsLinkLocalMulticast() || a.IsInterfaceLocalMulticast() || a == netip.AddrFrom4([4]byte{255, 255, 255, 255}) ||
+		(a.IsLoopback() && !allowLoopback) {
 		return true
 	}
 	a = a.WithZone("")
