@@ -613,7 +613,7 @@ func (s *server) syncTailers(srcs []store.Source) {
 		if _, ok := s.tailers[id]; ok {
 			continue
 		}
-		if why := fileSourceRefusal(path, []string{s.cfg.DataDir}, nil); why != "" {
+		if why := fileSourceRefusal(path, []string{s.cfg.DataDir}, []string{s.cfg.KeyPath}); why != "" {
 			s.log.Error("refusing to tail a file source", "source", id, "reason", why)
 			continue
 		}

@@ -54,3 +54,31 @@ func TestFileSourceRefusalDataDir(t *testing.T) {
 		t.Errorf("a sibling with a shared prefix was refused: %s", why)
 	}
 }
+
+func TestFileSourceRefusalMasterKey(t *testing.T) {
+	base := t.TempDir()
+	key := filepath.Join(base, "aegis-master-key")
+	if err := os.WriteFile(key, []byte("k"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if fileSourceRefusal(key, nil, []string{key}) == "" {
+		t.Error("the master key path was allowed")
+	}
+	link := filepath.Join(base, "key-link")
+	if err := os.Symlink(key, link); err != nil {
+		t.Fatal(err)
+	}
+	if fileSourceRefusal(link, nil, []string{key}) == "" {
+		t.Error("a symlink to the master key was allowed")
+	}
+	hard := filepath.Join(base, "key-hard")
+	if err := os.Link(key, hard); err != nil {
+		t.Skipf("hard links not available: %v", err)
+	}
+	if fileSourceRefusal(hard, nil, []string{key}) == "" {
+		t.Error("a hard link to the master key was allowed")
+	}
+	if why := fileSourceRefusal(filepath.Join(base, "app.log"), nil, []string{key}); why != "" {
+		t.Errorf("an unrelated path was refused: %s", why)
+	}
+}
