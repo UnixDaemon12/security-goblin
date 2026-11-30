@@ -613,6 +613,10 @@ func (s *server) syncTailers(srcs []store.Source) {
 		if _, ok := s.tailers[id]; ok {
 			continue
 		}
+		if why := fileSourceRefusal(path, []string{s.cfg.DataDir}, nil); why != "" {
+			s.log.Error("refusing to tail a file source", "source", id, "reason", why)
+			continue
+		}
 		ft, err := intake.NewFileTailer(intake.FileConfig{Common: s.common, Source: id, Path: path, Offsets: offsets, Queue: queue, OnLost: onLost, StartAtEnd: true})
 		if err != nil {
 			s.log.Error("cannot tail a file source", "source", id)
