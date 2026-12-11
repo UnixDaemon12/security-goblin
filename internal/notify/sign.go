@@ -184,12 +184,14 @@ func Verify(secret []byte, header string, body []byte, now time.Time, tolerance 
 // VerifyDelivery checks a signature header as a receiver should, with the
 // request's X-SG-Delivery value as delivery. The delivery id must pass
 // ValidDeliveryID (else ErrDeliveryID) and the timestamp must be within
-// tolerance of now (either direction). When the header has a v2 field, v2
-// must match in constant time and v1 is ignored. When it has only v1, it is
-// accepted on a v1 match only if allowV1 is true (for senders that predate
-// v2); v1 does not bind the delivery id. Receivers should still drop
-// repeated delivery ids (deliveries are at least once).
-func VerifyDelivery(secret []byte, header, delivery string, body []byte, now time.Time, tolerance time.Duration, allowV1 bool) error {
+// tolerance of now (either direction). The header must have a v2 field, which
+// must match in constant time; v1 is ignored. A v1-only header is always
+// rejected: v1 does not bind the delivery id, and accepting it would let
+// anyone strip v2 from a captured request and resend it under a new id. A
+// receiver that must still accept senders older than v2 can call Verify, with
+// that weakness. Receivers should still drop repeated delivery ids
+// (deliveries are at least once).
+func VerifyDelivery(secret []byte, header, delivery string, body []byte, now time.Time, tolerance time.Duration) error {
 	if !ValidDeliveryID(delivery) {
 		return ErrDeliveryID
 	}
@@ -197,16 +199,7 @@ func VerifyDelivery(secret []byte, header, delivery string, body []byte, now tim
 	if err != nil || !fresh(f.t, now, tolerance) {
 		return ErrSignature
 	}
-	switch {
-	case f.v2 != nil:
-		if !hmac.Equal(f.v2, macV2(secret, f.ts, delivery, body)) {
-			return ErrSignature
-		}
-	case allowV1:
-		if !hmac.Equal(f.v1, macV1(secret, f.ts, body)) {
-			return ErrSignature
-		}
-	default:
+	if f.v2 == nil || !hmac.Equal(f.v2, macV2(secret, f.ts, delivery, body)) {
 		return ErrSignature
 	}
 	return nil

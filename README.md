@@ -113,7 +113,9 @@ def verify(secret: bytes, sig: str, delivery: str, body: bytes, tolerance=300) -
     return hmac.compare_digest(want.encode(), v2.encode())
 ```
 
-Go receivers can use `notify.VerifyDelivery`. `v1` is still sent so that
+Go receivers can use `notify.VerifyDelivery`, which requires `v2` and rejects
+a header that has only `v1` (otherwise anyone could strip `v2` from a captured
+request and resend it under a new id). `v1` is still sent so that
 existing receivers keep working, but it does not cover the delivery id and
 may be dropped in a later release; move receivers to `v2`. A receiver that
 only accepts a header with exactly the `t` and `v1` fields will reject the
