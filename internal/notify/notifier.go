@@ -17,7 +17,8 @@
 // transaction cannot commit a change behind the cursor (no time watermark).
 // A crash between delivery and cursor write repeats that event; each
 // delivery carries a deterministic X-SG-Delivery id so receivers can drop
-// repeats.
+// repeats; the signature's v2 field covers that id (see SignDelivery), so a
+// captured request cannot be resent under a new id.
 //
 // Snoozed incidents are not notified (their events are counted as
 // suppressed and passed over). A finding that raises a snoozed incident's
@@ -509,10 +510,16 @@ func (n *Notifier) post(ctx context.Context, t target, m message, delivery strin
 	if err != nil {
 		return deliveryError("request")
 	}
+	// The signature's v2 field covers the delivery id, so it must be the
+	// exact value sent in X-SG-Delivery.
+	sig, err := SignDelivery(t.secret, n.now().Unix(), delivery, m.Body)
+	if err != nil {
+		return deliveryError("request")
+	}
 	h := req.Header
 	h.Set("Content-Type", m.ContentType)
 	h.Set("User-Agent", "SecurityGoblin-Notify/1")
-	h.Set(HeaderSignature, Sign(t.secret, n.now().Unix(), m.Body))
+	h.Set(HeaderSignature, sig)
 	h.Set(HeaderDelivery, delivery)
 	h.Set(HeaderEvent, m.Type)
 	if t.format == FormatNtfy {
